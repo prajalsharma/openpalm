@@ -1,0 +1,4 @@
+{
+  "$comment": "Reviewed exceptions for tests/security/static-leaks.test.ts. Each entry needs file (repo-relative), rule, contains (substring of the flagged snippet) and a reason. Entries that no longer match anything fail the test, so remove them when the code changes.",
+  "entries": []
+}

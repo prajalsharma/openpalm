@@ -285,6 +285,18 @@
         "types": [
         ]
       }
+    },
+    {
+      "name": "expireCampaign",
+      "pure": false,
+      "proof": true,
+      "arguments": [
+      ],
+      "result-type": {
+        "type-name": "Tuple",
+        "types": [
+        ]
+      }
     }
   ],
   "witnesses": [
@@ -410,7 +422,7 @@
       }
     },
     {
-      "name": "organizer",
+      "name": "reviewDeadline",
       "index": [
         0,
         5
@@ -418,12 +430,12 @@
       "exported": true,
       "storage": "Cell",
       "type": {
-        "type-name": "Bytes",
-        "length": 32
+        "type-name": "Uint",
+        "maxval": 18446744073709551615
       }
     },
     {
-      "name": "platformAdmin",
+      "name": "organizer",
       "index": [
         0,
         6
@@ -436,10 +448,23 @@
       }
     },
     {
-      "name": "reviewers",
+      "name": "platformAdmin",
       "index": [
         0,
         7
+      ],
+      "exported": true,
+      "storage": "Cell",
+      "type": {
+        "type-name": "Bytes",
+        "length": 32
+      }
+    },
+    {
+      "name": "reviewers",
+      "index": [
+        0,
+        8
       ],
       "exported": true,
       "storage": "Cell",
@@ -456,7 +481,7 @@
       "name": "milestoneAllocation",
       "index": [
         0,
-        8
+        9
       ],
       "exported": true,
       "storage": "Map",
@@ -473,7 +498,7 @@
       "name": "milestoneBeneficiary",
       "index": [
         0,
-        9
+        10
       ],
       "exported": true,
       "storage": "Map",
@@ -490,7 +515,7 @@
       "name": "status",
       "index": [
         0,
-        10
+        11
       ],
       "exported": true,
       "storage": "Cell",
@@ -511,7 +536,7 @@
       "name": "totalRaised",
       "index": [
         0,
-        11
+        12
       ],
       "exported": true,
       "storage": "Cell",

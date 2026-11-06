@@ -9,14 +9,14 @@ All JSON. Amounts are decimal strings of base units. Errors: `{ "error": { "code
 | Method | Path | Who | Body / query | Returns |
 |---|---|---|---|---|
 | GET | `/api/campaigns` | anyone | `?q&category&sort&limit&offset` | `{ items: Campaign[], total }` (live only) |
-| GET | `/api/campaigns/[slug]` | anyone | — | `CampaignBundle` |
-| POST | `/api/campaigns` | organizer | `CampaignDraft` | `{ campaign: Campaign }` (status `draft`, server assigns `chainCampaignId` = 32 random bytes hex, `slug`) |
+| GET | `/api/campaigns/[slug]` | anyone | — | `CampaignBundle` (also accepts a campaign id; implemented in `[id]/route.ts`) |
+| POST | `/api/campaigns` | any signed-in user (becomes organizer of that draft) | `CampaignDraft` | `{ campaign: Campaign }` (status `draft`, server assigns `chainCampaignId` = 32 random bytes hex, `slug`) |
 | PATCH | `/api/campaigns/[id]` | organizer (draft/changes_requested) | partial `CampaignDraft` | `{ campaign }` |
 | POST | `/api/campaigns/[id]/submit` | organizer | — | `{ campaign }` → `submitted` |
 | POST | `/api/campaigns/[id]/review` | admin | `{ decision: 'approve'|'reject'|'request_changes', note?, reviewerProfileIds?: [id,id,id] }` | `{ campaign }`; approve requires 3 distinct reviewer profiles not equal to organizer |
-| POST | `/api/campaigns/[id]/keys` | the assigned party | `{ role: 'organizer'|'admin'|'reviewer'|'beneficiary', slot?: 0|1|2, publicKey: hex64 }` | `{ ok: true }`; when all 7 keys present → `ready_to_deploy` |
+| POST | `/api/campaigns/[id]/keys` | the assigned party | `{ role: 'organizer'|'admin'|'reviewer'|'beneficiary', slot?: 0|1|2, publicKey: hex64 }` | `{ ok: true, appStatus }`; when all **8** keys present (organizer, admin, 3 reviewers, 3 beneficiaries) → `ready_to_deploy`. The admin key is registered by the admin who approved the campaign (`admin_profile_id`). Keys equal to `roleKey(role, id, 0x00…)` are rejected (422). |
 | GET | `/api/campaigns/[id]/deploy-params` | admin | — | `DeployCampaignParams` as JSON (bigints as strings) incl. `metadataCommitment` = sha256(canonical JSON) |
-| POST | `/api/campaigns/[id]/deployment` | admin | `{ contractAddress, txHash }` | `{ campaign }` → `live` **only after** the server reads the contract from the indexer and checks campaignId, metadataCommitment, target, allocations and all 7 keys match |
+| POST | `/api/campaigns/[id]/deployment` | admin | `{ contractAddress, txHash }` | `{ campaign }` → `live` **only after** the server reads the contract from the indexer and checks campaignId, metadataCommitment, target, allocations and tokenColor, reviewDeadline and all 8 keys match |
 | POST | `/api/campaigns/[id]/suspend` | admin | `{ reason }` | `{ campaign }` → `suspended` (off-chain flag; on-chain cancel is the admin's own `cancelCampaign` tx) |
 | POST | `/api/campaigns/[id]/milestones/[position]/beneficiary` | organizer | `{ beneficiaryProfileId }` | `{ milestone }` |
 

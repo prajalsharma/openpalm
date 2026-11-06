@@ -29,7 +29,8 @@ export type CircuitName =
   | 'claimMilestoneCoin'
   | 'refundContribution'
   | 'completeCampaign'
-  | 'cancelCampaign';
+  | 'cancelCampaign'
+  | 'expireCampaign';
 
 export type Role = 'organizer' | 'admin' | 'reviewer' | 'beneficiary';
 
@@ -131,6 +132,7 @@ export interface CampaignOnChainState {
   tokenColor: Hex;
   fundingTarget: bigint;
   deadline: number; // unix seconds
+  reviewDeadline: number; // unix seconds
   organizerKey: Hex;
   adminKey: Hex;
   reviewerKeys: [Hex, Hex, Hex];
@@ -175,7 +177,11 @@ export interface RoleIdentity {
 export interface DeployCampaignParams {
   campaignId: Hex; // 32 random bytes, assigned by the backend at application time
   metadataCommitment: Hex; // sha256 of the canonical campaign JSON
+  /** Must equal the network's configured tUSD colour; the server verifies this on chain before `live`. */
+  tokenColor: Hex;
   fundingTarget: bigint;
+  /** Unix seconds. After it, anyone may call expireCampaign (→ CANCELLED: approved coins claimable, the rest refundable). */
+  reviewDeadline: number;
   deadline: number; // unix seconds
   allocations: [bigint, bigint, bigint]; // must sum to fundingTarget
   organizerKey: Hex;
@@ -222,6 +228,8 @@ export interface ChainAdapter {
   refundContribution(args: { address: Hex; coinNonce: Hex }, onStage?: OnStage): Promise<Result<TxRef>>;
   completeCampaign(address: Hex, onStage?: OnStage): Promise<Result<TxRef>>;
   cancelCampaign(address: Hex, onStage?: OnStage): Promise<Result<TxRef>>;
+  /** Anyone, after reviewDeadline: unlocks funds when reviewers/organizer/admin go silent. */
+  expireCampaign(address: Hex, onStage?: OnStage): Promise<Result<TxRef>>;
 
   // Receipts (device only)
   listReceipts(): Promise<ContributionReceipt[]>;

@@ -24,10 +24,11 @@ const ID = b32();
 const COLOR = b32();
 const NOW = 1_800_000_000;
 const DEADLINE = NOW + 7 * 86400;
+const U = 1_000_000n; // 1 tUSD; contract minimum contribution
 const sk = { org: b32(), admin: b32(), r: [b32(), b32(), b32()], ben: [b32(), b32(), b32()] };
 const key = (r: string, s: Uint8Array) => pureCircuits.roleKey(role(`openpalm:${r}`), ID, s);
 
-const deploy = (alloc: [bigint, bigint, bigint] = [100n, 100n, 100n]) => {
+const deploy = (alloc: [bigint, bigint, bigint] = [100n * U, 100n * U, 100n * U]) => {
   const sim = Sim.deploy({
     contract: new Contract(witnesses),
     ledger,
@@ -38,6 +39,7 @@ const deploy = (alloc: [bigint, bigint, bigint] = [100n, 100n, 100n]) => {
       COLOR,
       alloc[0] + alloc[1] + alloc[2],
       BigInt(DEADLINE),
+      BigInt(DEADLINE + 30 * 86400),
       alloc,
       key('organizer', sk.org),
       key('admin', sk.admin),
@@ -59,8 +61,8 @@ const contribute = (sim: ReturnType<typeof deploy>, milestone: number, value: bi
 describe('CampaignEscrow smoke (simulator)', () => {
   it('funds, reviews 2-of-3, and pays the beneficiary', () => {
     const sim = deploy();
-    const c = [contribute(sim, 0, 100n), contribute(sim, 1, 100n), contribute(sim, 2, 100n)];
-    expect(sim.ledger().totalRaised).toBe(300n);
+    const c = [contribute(sim, 0, 100n * U), contribute(sim, 1, 100n * U), contribute(sim, 2, 100n * U)];
+    expect(sim.ledger().totalRaised).toBe(300n * U);
 
     sim.call('finalizeFunding');
     expect(sim.ledger().status).toBe(CampaignStatus.FUNDED);
@@ -86,16 +88,16 @@ describe('CampaignEscrow smoke (simulator)', () => {
     sim.privateState = createPrivateState({ beneficiarySecretKey: sk.ben[0] });
     const l = sim.call('claimMilestoneCoin', c[0]!.coin.nonce).ledger;
     expect(l.pot.member(c[0]!.coin.nonce)).toBe(false);
-    expect(l.releasedTotal).toBe(100n);
+    expect(l.releasedTotal).toBe(100n * U);
     expect(l.milestoneStatus.lookup(0n)).toBe(MilestoneStatus.RELEASED);
   });
 
   it('refunds a failed campaign once, only with the right secret, only after the deadline', () => {
     const sim = deploy();
-    const a = contribute(sim, 0, 40n);
+    const a = contribute(sim, 0, 40n * U);
     expectRejects(() => sim.call('finalizeFunding'), 'still open');
     sim.at(DEADLINE + 1);
-    expectRejects(() => contribute(sim, 0, 1n), 'deadline');
+    expectRejects(() => contribute(sim, 0, 1n * U), 'deadline');
     sim.call('finalizeFunding');
     expect(sim.ledger().status).toBe(CampaignStatus.FAILED_REFUNDABLE);
 
@@ -103,7 +105,7 @@ describe('CampaignEscrow smoke (simulator)', () => {
     expectRejects(() => sim.call('refundContribution', a.coin.nonce), 'does not match');
 
     sim.privateState = createPrivateState({ refundSecrets: { [toHex(a.coin.nonce)]: a.secret } });
-    expect(sim.call('refundContribution', a.coin.nonce).ledger.refundedTotal).toBe(40n);
+    expect(sim.call('refundContribution', a.coin.nonce).ledger.refundedTotal).toBe(40n * U);
     expectRejects(() => sim.call('refundContribution', a.coin.nonce), 'No such contribution');
   });
 });

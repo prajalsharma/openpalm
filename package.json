@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run copy:zk && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit -p .",
     "compile:contracts": "compact compile contracts/CampaignEscrow.compact contracts/managed/CampaignEscrow && compact compile contracts/MockShieldedUSD.compact contracts/managed/MockShieldedUSD",
@@ -20,8 +20,8 @@
     "test:security": "vitest run tests/security",
     "test:api": "vitest run tests/api",
     "test:ai": "vitest run tests/ai",
-    "test:devnet": "MIDNIGHT_NETWORK=local vitest run --config vitest.devnet.config.ts",
-    "test:preprod": "MIDNIGHT_NETWORK=preprod vitest run --config vitest.devnet.config.ts",
+    "test:devnet": "MIDNIGHT_NETWORK=local vitest run --config tests/devnet/vitest.config.ts",
+    "test:preprod": "MIDNIGHT_NETWORK=preprod vitest run --config tests/devnet/vitest.config.ts",
     "test:e2e": "playwright test",
     "env:up": "docker compose -f docker/compose.yml up -d --wait",
     "env:down": "docker compose -f docker/compose.yml down"
@@ -50,6 +50,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "rxjs": "^7.8.2",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^3.0.0",
     "zod": "^3.25.0"
   },

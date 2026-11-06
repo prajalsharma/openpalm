@@ -52,6 +52,7 @@ export type ImpureCircuits<PS> = {
                      coinKey_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
   completeCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
   cancelCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
+  expireCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
 }
 
 export type ProvableCircuits<PS> = {
@@ -76,6 +77,7 @@ export type ProvableCircuits<PS> = {
                      coinKey_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
   completeCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
   cancelCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
+  expireCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
 }
 
 export type PureCircuits = {
@@ -117,6 +119,7 @@ export type Circuits<PS> = {
                      coinKey_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
   completeCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
   cancelCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
+  expireCampaign(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, []>;
 }
 
 export type Ledger = {
@@ -125,6 +128,7 @@ export type Ledger = {
   readonly tokenColor: Uint8Array;
   readonly fundingTarget: bigint;
   readonly deadline: bigint;
+  readonly reviewDeadline: bigint;
   readonly organizer: Uint8Array;
   readonly platformAdmin: Uint8Array;
   readonly reviewers: Uint8Array[];
@@ -253,6 +257,7 @@ export declare class Contract<PS = any, W extends Witnesses<PS> = Witnesses<PS>>
                acceptedColor_0: Uint8Array,
                target_0: bigint,
                deadlineSecs_0: bigint,
+               reviewDeadlineSecs_0: bigint,
                allocations_0: bigint[],
                organizerKey_0: Uint8Array,
                adminKey_0: Uint8Array,

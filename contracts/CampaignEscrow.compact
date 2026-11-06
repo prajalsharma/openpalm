@@ -72,6 +72,9 @@ export sealed ledger tokenColor: Bytes<32>;
 export sealed ledger fundingTarget: Uint<128>;
 // Unix seconds. Compared with block time on chain, never with a browser clock.
 export sealed ledger deadline: Uint<64>;
+// Unix seconds, > deadline. After it, anyone may expire a stalled campaign
+// (FUNDED / IN_PROGRESS → CANCELLED) so money can never be stuck forever.
+export sealed ledger reviewDeadline: Uint<64>;
 export sealed ledger organizer: Bytes<32>;
 export sealed ledger platformAdmin: Bytes<32>;
 export sealed ledger reviewers: Vector<3, Bytes<32>>;
@@ -139,6 +142,7 @@ constructor(
     acceptedColor: Bytes<32>,
     target: Uint<128>,
     deadlineSecs: Uint<64>,
+    reviewDeadlineSecs: Uint<64>,
     allocations: Vector<3, Uint<128>>,
     organizerKey: Bytes<32>,
     adminKey: Bytes<32>,
@@ -151,12 +155,25 @@ constructor(
            "Milestone allocations must add up to the target");
     assert(reviewerKeys[0] != reviewerKeys[1] && reviewerKeys[0] != reviewerKeys[2]
            && reviewerKeys[1] != reviewerKeys[2], "Reviewers must be three distinct identities");
+    assert(reviewDeadlineSecs > deadlineSecs, "The review deadline must be after the funding deadline");
+    // A key derived from the all-zero secret is one anybody can reproduce (and
+    // the zero secret is what an unset witness returns), so refuse it.
+    const zero = default<Bytes<32>>;
+    assert(organizerKey != roleKey(pad(32, "openpalm:organizer"), id, zero)
+           && adminKey != roleKey(pad(32, "openpalm:admin"), id, zero),
+           "A role key was derived from an empty secret");
+    for (const i of [0, 1, 2]) {
+        assert(reviewerKeys[i] != roleKey(pad(32, "openpalm:reviewer"), id, zero)
+               && beneficiaryKeys[i] != roleKey(pad(32, "openpalm:beneficiary"), id, zero),
+               "A role key was derived from an empty secret");
+    }
 
     campaignId = disclose(id);
     metadataCommitment = disclose(metaCommitment);
     tokenColor = disclose(acceptedColor);
     fundingTarget = disclose(target);
     deadline = disclose(deadlineSecs);
+    reviewDeadline = disclose(reviewDeadlineSecs);
     organizer = disclose(organizerKey);
     platformAdmin = disclose(adminKey);
     reviewers = disclose(reviewerKeys);
@@ -228,6 +245,9 @@ export circuit submitContribution(coin: ShieldedCoinInfo, milestoneId: Uint<8>, 
     assert(blockTimeLt(deadline), "The funding deadline has passed");
     assert(coin.color == tokenColor, "Contributions must be paid in the campaign's token");
     assert(coin.value > 0, "A contribution must be greater than zero");
+    // tUSD has 6 decimals: 1 tUSD = 1,000,000 base units.
+    assert(coin.value >= 1000000, "Minimum contribution is 1 tUSD");
+    assert(refundCommit != refundKey(coin.nonce, default<Bytes<32>>), "Refund commitment must use a secret");
     const m = disclose(milestoneId);
     assertMilestone(m);
     const key = disclose(coin.nonce);
@@ -383,5 +403,15 @@ export circuit cancelCampaign(): [] {
            "Only the platform administrator can cancel");
     assert(status == CampaignStatus.FUNDING || status == CampaignStatus.FUNDED
            || status == CampaignStatus.IN_PROGRESS, "Campaign can no longer be cancelled");
+    status = CampaignStatus.CANCELLED;
+}
+
+// Liveness: after the review deadline anyone may cancel a stalled campaign.
+// Same effect as an admin cancel: approved coins stay claimable by their
+// beneficiary, everything else becomes refundable to its contributor.
+export circuit expireCampaign(): [] {
+    assert(status == CampaignStatus.FUNDED || status == CampaignStatus.IN_PROGRESS,
+           "Campaign is not awaiting review");
+    assert(blockTimeGte(reviewDeadline), "The review deadline has not passed");
     status = CampaignStatus.CANCELLED;
 }

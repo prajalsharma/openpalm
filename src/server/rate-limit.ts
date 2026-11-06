@@ -1,0 +1,56 @@
+// Fixed-window in-memory rate limiter. Per server instance only: on a
+// multi-instance deployment each instance keeps its own window, so treat the
+// limit as "per instance". Good enough to stop casual flooding of
+// POST /api/transactions; a shared store (e.g. Upstash) is a later upgrade.
+import { HttpError } from './http';
+
+interface Bucket {
+  count: number;
+  resetAt: number;
+}
+
+export class RateLimiter {
+  private buckets = new Map<string, Bucket>();
+  constructor(
+    private readonly limit: number,
+    private readonly windowMs: number,
+    private readonly maxKeys = 10_000,
+  ) {}
+
+  /** Returns seconds to wait (0 = allowed) and records the hit when allowed. */
+  hit(key: string, now = Date.now()): number {
+    let b = this.buckets.get(key);
+    if (!b || b.resetAt <= now) {
+      if (this.buckets.size >= this.maxKeys) this.sweep(now);
+      b = { count: 0, resetAt: now + this.windowMs };
+      this.buckets.set(key, b);
+    }
+    if (b.count >= this.limit) return Math.max(1, Math.ceil((b.resetAt - now) / 1000));
+    b.count += 1;
+    return 0;
+  }
+
+  private sweep(now: number) {
+    for (const [k, b] of this.buckets) if (b.resetAt <= now) this.buckets.delete(k);
+    if (this.buckets.size >= this.maxKeys) this.buckets.clear();
+  }
+}
+
+export function clientKey(req: Request, userId?: string | null): string {
+  if (userId) return `u:${userId}`;
+  const fwd = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const ip = fwd || req.headers.get('x-real-ip') || 'unknown';
+  return `ip:${ip}`;
+}
+
+export function enforceRateLimit(limiter: RateLimiter, key: string): void {
+  const wait = limiter.hit(key);
+  if (wait > 0) {
+    throw new HttpError(429, 'RATE_LIMITED', 'Too many requests. Please wait a moment.', { retryAfter: wait });
+  }
+}
+
+/** POST /api/transactions: 20 reports per minute per user (or per IP when signed out). */
+export const transactionReportLimiter = new RateLimiter(20, 60_000);
+/** POST /api/campaigns/[id]/evidence: 20 uploads per 10 minutes per user. */
+export const evidenceUploadLimiter = new RateLimiter(20, 10 * 60_000);

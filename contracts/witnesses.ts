@@ -39,7 +39,8 @@ export const createPrivateState = (p: Partial<CampaignPrivateState> = {}): Campa
   refundSecrets: { ...(p.refundSecrets ?? {}) },
 });
 
-export const toHex = (b: Uint8Array): Hex => Buffer.from(b).toString('hex');
+// No Buffer: this module is also bundled for the browser.
+export const toHex = (b: Uint8Array): Hex => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 
 type Ctx = WitnessContext<Ledger, CampaignPrivateState>;
 
