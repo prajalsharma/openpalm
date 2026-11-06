@@ -1,30 +1,27 @@
-# Agent ownership (enforced)
+# Agent ownership (OpenPalm 2.0 — Offer File architecture)
 
-One working tree, strict file ownership. **Edit only files you own.** Need a change elsewhere (a shared type, a dependency, someone else's module)? Stop and report it to the lead in your final report under "Requests for lead". Do not run `npm install` (ask the lead for dependencies). Do not run `next build` (the lead runs it; `.next/` is shared). Do not commit; the lead commits.
+One working tree, strict file ownership. **Edit only files you own.** Need a change elsewhere (shared type, dependency, another module)? Put it in your final report under "Requests for lead". Do not run `npm install` or `next build`; do not commit. Lead-owned shared files: `package.json`, `tsconfig.json`, `vitest*.config.ts`, `src/types/**`, `src/lib/chain/types.ts`, `docs/{ARCHITECTURE*,IMPLEMENTATION_PLAN,AGENT_OWNERSHIP,API,TECHNICAL_DECISIONS,OFFER_FILES_RESEARCH}.md`, `.env.example`, `README.md`, `tests/helpers/**`.
 
-| Agent | Owns |
-|---|---|
-| 0 Lead | `package.json`, `package-lock.json`, `tsconfig.json`, `vitest*.config.ts`, `src/types/**`, `src/lib/chain/types.ts`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/AGENT_OWNERSHIP.md`, `docs/API.md`, `.env.example`, `README.md`, `tests/helpers/**`, `tests/contract/smoke.sim.test.ts` |
-| 1 Midnight | `contracts/**` (incl. `CampaignEscrow.compact` — any change must keep `npm run compile:contracts` green and be listed in the report), `src/lib/chain/**` except `types.ts`, `src/lib/midnight/**`, `tests/contract/**` (except smoke), `tests/devnet/**`, `scripts/deploy/**`, `scripts/copy-zk.mjs`, `next.config.ts`, `docker/**`, `public/zk/**` |
-| 2 Backend | `supabase/**`, `src/server/**`, `src/lib/database/**`, `src/lib/supabase/**`, `src/middleware.ts`, `src/app/api/**` except `src/app/api/ai/**`, `scripts/indexer/**`, `tests/api/**` |
-| 3 Frontend | `src/app/**` except `src/app/api/**`, `src/components/**`, `src/styles/**`, `src/lib/ui/**`, `public/**` except `public/zk/**` |
-| 4 AI | `src/lib/ai/**`, `src/app/api/ai/**`, `tests/ai/**` |
-| 5 Security/QA | `tests/security/**`, `tests/e2e/**`, `playwright.config.ts`, `docs/THREAT_MODEL.md`, `docs/PRIVACY_BOUNDARY.md` |
-| 6 DevOps (later phase) | `.github/workflows/**`, `scripts/smoke/**`, `docs/DEPLOYMENT.md` |
+| Agent | Role | Owns |
+|---|---|---|
+| 0 | Principal / integration | the lead-owned files above |
+| 1 | Midnight Offer File engineer | `src/lib/midnight/offers/**`, `src/lib/midnight/wallet/**`, `src/lib/midnight/{config,encoding,errors,node,browser}/**` (existing), `src/lib/chain/**` except `types.ts`, `scripts/poc/**`, `scripts/deploy/**`, `tests/offers/**`, `docs/OFFER_FILE_VALIDATION_REPORT.md`, `next.config.ts`, `public/zk/**`, `scripts/copy-zk.mjs` |
+| 2 | Compact / settlement engineer | `contracts/**`, `tests/contract/**`, `src/lib/midnight/server/**` (registry state reader), `src/lib/settlement/**` (settlement engine: offer selection, dedupe, merge, prove, balance, submit, reconcile), `tests/settlement/**` |
+| 3 | Backend / offer indexer | `supabase/**`, `src/server/**`, `src/lib/database/**`, `src/lib/supabase/**`, `src/middleware.ts`, `src/app/api/**` except `src/app/api/ai/**`, `src/lib/offer-indexer/**` (MIP-0006 service, liveness monitor, status machine), `src/lib/da/**` (Celestia adapter, behind a flag), `scripts/indexer/**`, `tests/api/**` |
+| 4 | Frontend / design | `src/app/**` except `src/app/api/**`, `src/components/**`, `src/styles/**`, `src/lib/ui/**`, `public/**` except `public/zk/**`, `postcss.config.mjs` |
+| 5 | AI | `src/lib/ai/**`, `src/app/api/ai/**`, `tests/ai/**` |
+| 6 | Security / QA | `tests/security/**`, `tests/e2e/**`, `playwright.config.ts`, `docs/{THREAT_MODEL,PRIVACY_BOUNDARY,SETTLEMENT_SECURITY}.md` |
+| 7 | DevOps | `.github/workflows/**`, `scripts/smoke/**`, `docker/**`, `docs/DEPLOYMENT.md`, `docs/DEMO_WALKTHROUGH.md` |
 
-## Cross-agent seams
-
-* Frontend ↔ chain: only `getChainAdapter()` from `src/lib/chain` (client components, dynamically imported, `ssr: false`), typed by `src/lib/chain/types.ts`.
-* Frontend ↔ server data: `getRepository()` from `src/server/repository.ts` (typed by `src/types/repository.ts`) in Server Components; HTTP routes in `docs/API.md` from client components.
-* Frontend ↔ AI: the two `/api/ai/*` routes; result types in `src/types/domain.ts`.
-* Backend ↔ chain (server reads): `readCampaignState(address)` from `src/lib/midnight/server/read-state.ts` (Agent 1) returning `Result<CampaignOnChainState>`.
-* Server auth (Agent 2, used by Agent 4): `src/server/auth.ts` exports `requireUser(roles?: UserRole[]): Promise<{ userId: string; profile: Profile }>` (throws `HttpError(401|403)`), plus `HttpError` and `toErrorResponse(e): Response`.
-* Evidence for AI (Agent 2, used by Agent 4): `src/server/evidence-access.ts` exports `loadEvidenceForAI(evidenceId: string, userId: string): Promise<{ record: EvidenceRecord; bytes: Uint8Array; requirements: string[] } | null>` — enforces organizer / assigned reviewer / admin access.
-* Dev servers: run your own with `NEXT_DIST_DIR=.next-<agent> npx next dev -p <port>` (Agent 1: 3101, Agent 3: 3100, Agent 5: 3105). `postcss.config.mjs` belongs to Agent 3.
-* Security ↔ contract: adversarial tests use `tests/helpers/sim.ts` and the compiled contract; contract bugs go to the lead, not edited directly.
+## Seams (frozen)
+* Offer domain types: `src/types/offers.ts`. Chain/wallet result types: `src/lib/chain/types.ts` (ChainAdapter gains offer methods — see below). App metadata: `src/types/domain.ts`.
+* **Offer codec (Agent 1)** `src/lib/midnight/offers/codec.ts`: `encodeOffer(tx) → string`, `decodeOffer(bech32|bytes) → DecodedOffer`, `offerIdOf(bytes) → Hex`, `deriveLegs(tx) → {gives, wants}`, `inputNullifiers(tx)`. Pure (no network). Used by 2 and 3.
+* **Offer builder (Agent 1)** `src/lib/midnight/offers/build.ts` (node, SDK wallet) and `src/lib/chain/adapter.ts` (browser, `makeIntent`): `buildPledgeOffer({ terms, giveAmount, wantAmount, backingCoin? }) → { bech32, decoded, receipt }`.
+* **Registry reader (Agent 2)** `src/lib/midnight/server/read-registry.ts`: `readCampaignTerms(registryAddr, campaignId)`, `readCampaignChainState(registryAddr, campaignId)` → settled totals, locked, vault value, attestations.
+* **Liveness source (Agent 3)** `src/lib/offer-indexer/liveness.ts`: `checkNullifiers(nullifiers: Hex[]) → Map<Hex, {spent, txHash?}>`, `isRootRecent(root)`, `globalTtl()` — all from the Midnight indexer.
+* **Settlement engine (Agent 2)** `src/lib/settlement/engine.ts`: `planBatches(req: SettlementRequest, offers: DecodedOffer[], live: liveness) → SettlementBatch[]`, `executeBatch(batch) → SettlementBatch` (resolves after confirmation). Called by Agent 3's `POST /api/campaigns/[id]/settle`.
+* HTTP API additions (Agent 3), MIP-0006 shaped: `POST /v1/offers {offer}` → `{offerId}`; `GET /v1/offers?campaignId&status&cursor`; `GET /v1/offers/[offerId]`; `GET /v1/health`; `GET /api/campaigns/[id]/pledge-summary` → `CampaignPledgeSummary`; `POST /api/campaigns/[id]/settle` (organizer/admin) → `SettlementBatch[]`.
+* ChainAdapter (browser) additions: `buildPledgeOffer(...)`, `publishOffer(bech32)`, `listPledgeReceipts()`, `cancelByRespend(nullifier)` (spend the backing coin to self to kill all offers on it), `cancelAllocation(campaignId, amount)` (return tokens → refund while open), `readOfferStatus(offerId)`.
 
 ## Ground rules
-
-* No fabricated chain data, hardcoded tx hashes, or "success" fallbacks. If a dependency (wallet, proof server, Supabase) is missing, show a real, specific error/empty state.
-* No secrets in logs, DB, API bodies, LLM prompts, or analytics.
-* Tests you report as passing must have been run, with the command and output summary in your report.
+No fabricated offers, tx ids or "success". Never mark LIVE/SETTLED without chain evidence. No secrets in logs/DB/LLM. Report only tests you ran, with counts.
