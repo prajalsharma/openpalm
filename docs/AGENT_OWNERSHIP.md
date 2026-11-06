@@ -18,6 +18,9 @@ One working tree, strict file ownership. **Edit only files you own.** Need a cha
 * Frontend ↔ server data: `getRepository()` from `src/server/repository.ts` (typed by `src/types/repository.ts`) in Server Components; HTTP routes in `docs/API.md` from client components.
 * Frontend ↔ AI: the two `/api/ai/*` routes; result types in `src/types/domain.ts`.
 * Backend ↔ chain (server reads): `readCampaignState(address)` from `src/lib/midnight/server/read-state.ts` (Agent 1) returning `Result<CampaignOnChainState>`.
+* Server auth (Agent 2, used by Agent 4): `src/server/auth.ts` exports `requireUser(roles?: UserRole[]): Promise<{ userId: string; profile: Profile }>` (throws `HttpError(401|403)`), plus `HttpError` and `toErrorResponse(e): Response`.
+* Evidence for AI (Agent 2, used by Agent 4): `src/server/evidence-access.ts` exports `loadEvidenceForAI(evidenceId: string, userId: string): Promise<{ record: EvidenceRecord; bytes: Uint8Array; requirements: string[] } | null>` — enforces organizer / assigned reviewer / admin access.
+* Dev servers: run your own with `NEXT_DIST_DIR=.next-<agent> npx next dev -p <port>` (Agent 1: 3101, Agent 3: 3100, Agent 5: 3105). `postcss.config.mjs` belongs to Agent 3.
 * Security ↔ contract: adversarial tests use `tests/helpers/sim.ts` and the compiled contract; contract bugs go to the lead, not edited directly.
 
 ## Ground rules
