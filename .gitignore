@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env*.local
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+playwright-report/
+test-results/
+midnight-level-db/
+.vault/
+# compiled contract output is reproducible but large; keep JS bindings, drop keys/zkir from git
+contracts/managed/**/keys/
+contracts/managed/**/zkir/
+public/zk/

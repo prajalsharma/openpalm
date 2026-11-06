@@ -1,0 +1,387 @@
+// OpenPalm — CampaignEscrow
+//
+// One instance of this contract is deployed per campaign. It holds every
+// contribution as a contract-owned shielded coin, splits the money into three
+// milestone allocations, and only lets a milestone's coins leave when two of
+// three designated reviewers have approved that milestone's evidence. If the
+// campaign misses its target by the deadline (or the platform cancels it),
+// every contributor can take their own coin back with a refund secret that
+// only they hold.
+//
+// Pattern reference: midnightntwrk/midnight-examples private-tip-jar (pot of
+// contract-owned coins keyed by a fresh nonce, released with sendShielded to
+// the caller's own wallet).
+//
+// ───────────────────────────── Privacy model ─────────────────────────────
+// PRIVATE
+//  - Who contributed. `submitContribution` has no witness and records no
+//    identity. The coin it receives is a NEW coin created by the transaction
+//    under a fresh random nonce chosen by the contributor's client, so its
+//    nonce is in no wallet coin's commitment.
+//  - Every role secret (organizer, admin, reviewers, beneficiaries). Only a
+//    domain-separated hash bound to this campaign's id is stored, so the same
+//    secret used in two campaigns produces unrelated keys.
+//  - Contributor refund secrets. Only H(domain, coin nonce, secret) is stored.
+// PUBLIC (by design, and stated in the UI before anyone contributes)
+//  - The value of every escrowed coin (`pot`), its milestone, and the total.
+//    The contract needs the whole coin to spend it later.
+//  - Milestone configuration, evidence hashes, each reviewer SLOT's vote,
+//    approval/rejection counts, which coin was released or refunded, and when
+//    each circuit ran (circuit names are public).
+// RESIDUAL
+//  - A payout/refund nonce is derived from a public pot nonce, so an observer
+//    who correctly guesses the recipient's wallet key can confirm that wallet
+//    received it. A refund can therefore be linked to a wallet by someone who
+//    already suspects that wallet. Fee (DUST) payment linkability is not
+//    analysed here and no claim is made about it.
+//  - The client MUST use a fresh nonce for the contribution coin. The contract
+//    cannot tell a fresh nonce from a reused one.
+
+pragma language_version 0.23;
+import CompactStandardLibrary;
+
+export enum CampaignStatus {
+    FUNDING,
+    FUNDED,
+    FAILED_REFUNDABLE,
+    IN_PROGRESS,
+    COMPLETED,
+    CANCELLED
+}
+
+export enum MilestoneStatus {
+    LOCKED,
+    EVIDENCE_SUBMITTED,
+    APPROVED,
+    REJECTED,
+    RELEASED
+}
+
+// One reviewer's decision on one evidence round of one milestone.
+export struct Vote {
+    milestone: Uint<8>;
+    round: Uint<32>;
+    slot: Uint<8>;
+    approve: Boolean;
+}
+
+// ───────────── Immutable configuration (set once by the constructor) ─────────────
+export sealed ledger campaignId: Bytes<32>;
+export sealed ledger metadataCommitment: Bytes<32>;
+export sealed ledger tokenColor: Bytes<32>;
+export sealed ledger fundingTarget: Uint<128>;
+// Unix seconds. Compared with block time on chain, never with a browser clock.
+export sealed ledger deadline: Uint<64>;
+export sealed ledger organizer: Bytes<32>;
+export sealed ledger platformAdmin: Bytes<32>;
+export sealed ledger reviewers: Vector<3, Bytes<32>>;
+export sealed ledger milestoneAllocation: Map<Uint<8>, Uint<128>>;
+export sealed ledger milestoneBeneficiary: Map<Uint<8>, Bytes<32>>;
+
+// ───────────── Mutable state ─────────────
+export ledger status: CampaignStatus;
+export ledger totalRaised: Uint<128>;
+export ledger releasedTotal: Uint<128>;
+export ledger refundedTotal: Uint<128>;
+export ledger contributionCount: Counter;
+
+export ledger milestoneRaised: Map<Uint<8>, Uint<128>>;
+export ledger milestoneStatus: Map<Uint<8>, MilestoneStatus>;
+// Coins of a milestone still held in escrow.
+export ledger milestoneOpenCoins: Map<Uint<8>, Uint<64>>;
+export ledger evidenceHash: Map<Uint<8>, Bytes<32>>;
+export ledger evidenceRound: Map<Uint<8>, Uint<32>>;
+export ledger approvalCount: Map<Uint<8>, Uint<8>>;
+export ledger rejectionCount: Map<Uint<8>, Uint<8>>;
+// Keyed by voteKey(milestone, round, slot): one vote per reviewer per round.
+export ledger votes: Map<Bytes<32>, Vote>;
+
+// Escrowed coins, keyed by their own (fresh) nonce.
+export ledger pot: Map<Bytes<32>, QualifiedShieldedCoinInfo>;
+export ledger coinMilestone: Map<Bytes<32>, Uint<8>>;
+export ledger refundCommitment: Map<Bytes<32>, Bytes<32>>;
+// Coins that have left escrow: true = released to a beneficiary, false = refunded.
+// Also stops a spent nonce from ever being reused as a pot key.
+export ledger spentCoins: Map<Bytes<32>, Boolean>;
+
+// ───────────── Witnesses (private state, never on chain) ─────────────
+witness organizerSecretKey(): Bytes<32>;
+witness adminSecretKey(): Bytes<32>;
+witness reviewerSecretKey(): Bytes<32>;
+witness beneficiarySecretKey(): Bytes<32>;
+witness refundSecret(coinKey: Bytes<32>): Bytes<32>;
+
+// ───────────── Pure helpers (also used off chain) ─────────────
+
+// role is one of "openpalm:organizer", "openpalm:admin", "openpalm:reviewer",
+// "openpalm:beneficiary", padded to 32 bytes. Binding the campaign id means a
+// person reusing a secret across campaigns is not linkable by key.
+export pure circuit roleKey(role: Bytes<32>, id: Bytes<32>, sk: Bytes<32>): Bytes<32> {
+    return persistentHash<Vector<3, Bytes<32>>>([role, id, sk]);
+}
+
+export pure circuit refundKey(coinKey: Bytes<32>, secret: Bytes<32>): Bytes<32> {
+    return persistentHash<Vector<3, Bytes<32>>>([pad(32, "openpalm:refund"), coinKey, secret]);
+}
+
+export pure circuit voteKey(milestone: Uint<8>, round: Uint<32>, slot: Uint<8>): Bytes<32> {
+    return persistentHash<Vector<4, Bytes<32>>>([
+        pad(32, "openpalm:vote"),
+        milestone as Bytes<32>,
+        round as Bytes<32>,
+        slot as Bytes<32>
+    ]);
+}
+
+constructor(
+    id: Bytes<32>,
+    metaCommitment: Bytes<32>,
+    acceptedColor: Bytes<32>,
+    target: Uint<128>,
+    deadlineSecs: Uint<64>,
+    allocations: Vector<3, Uint<128>>,
+    organizerKey: Bytes<32>,
+    adminKey: Bytes<32>,
+    reviewerKeys: Vector<3, Bytes<32>>,
+    beneficiaryKeys: Vector<3, Bytes<32>>
+) {
+    assert(allocations[0] > 0 && allocations[1] > 0 && allocations[2] > 0,
+           "Every milestone needs a non-zero allocation");
+    assert((allocations[0] + allocations[1] + allocations[2]) == target,
+           "Milestone allocations must add up to the target");
+    assert(reviewerKeys[0] != reviewerKeys[1] && reviewerKeys[0] != reviewerKeys[2]
+           && reviewerKeys[1] != reviewerKeys[2], "Reviewers must be three distinct identities");
+
+    campaignId = disclose(id);
+    metadataCommitment = disclose(metaCommitment);
+    tokenColor = disclose(acceptedColor);
+    fundingTarget = disclose(target);
+    deadline = disclose(deadlineSecs);
+    organizer = disclose(organizerKey);
+    platformAdmin = disclose(adminKey);
+    reviewers = disclose(reviewerKeys);
+
+    milestoneAllocation.insert(0, disclose(allocations[0]));
+    milestoneAllocation.insert(1, disclose(allocations[1]));
+    milestoneAllocation.insert(2, disclose(allocations[2]));
+    milestoneBeneficiary.insert(0, disclose(beneficiaryKeys[0]));
+    milestoneBeneficiary.insert(1, disclose(beneficiaryKeys[1]));
+    milestoneBeneficiary.insert(2, disclose(beneficiaryKeys[2]));
+
+    for (const m of [0, 1, 2]) {
+        milestoneRaised.insert(m, 0);
+        milestoneStatus.insert(m, MilestoneStatus.LOCKED);
+        milestoneOpenCoins.insert(m, 0);
+        evidenceRound.insert(m, 0);
+        approvalCount.insert(m, 0);
+        rejectionCount.insert(m, 0);
+    }
+
+    status = CampaignStatus.FUNDING;
+}
+
+// ───────────── Internal checks ─────────────
+
+circuit assertMilestone(m: Uint<8>): [] {
+    assert(m < 3, "Invalid milestone");
+}
+
+circuit assertOrganizer(): [] {
+    assert(roleKey(pad(32, "openpalm:organizer"), campaignId, organizerSecretKey()) == organizer,
+           "Only the campaign organizer can do this");
+}
+
+// Returns the caller's reviewer slot (0, 1 or 2) or fails.
+circuit reviewerSlot(): Uint<8> {
+    // The matched slot is public by design (votes record it), so disclosing the
+    // derived key is fine: on success it equals a value already on the ledger.
+    const k = disclose(roleKey(pad(32, "openpalm:reviewer"), campaignId, reviewerSecretKey()));
+    const slot = k == reviewers[0] ? 0 as Uint<8>
+               : (k == reviewers[1] ? 1 as Uint<8>
+               : (k == reviewers[2] ? 2 as Uint<8> : 3 as Uint<8>));
+    assert(slot < 3, "Not an authorized reviewer for this campaign");
+    return disclose(slot);
+}
+
+// Records one reviewer vote; shared by approve and reject.
+circuit castVote(milestoneId: Uint<8>, approve: Boolean): Uint<8> {
+    const m = disclose(milestoneId);
+    assertMilestone(m);
+    assert(status == CampaignStatus.IN_PROGRESS, "Campaign is not in progress");
+    assert(milestoneStatus.lookup(m) == MilestoneStatus.EVIDENCE_SUBMITTED,
+           "Milestone has no evidence awaiting review");
+    const slot = reviewerSlot();
+    const round = evidenceRound.lookup(m);
+    const key = voteKey(m, round, slot);
+    assert(!votes.member(key), "This reviewer has already voted on this evidence");
+    votes.insert(key, Vote { milestone: m, round: round, slot: slot, approve: approve });
+    return slot;
+}
+
+// ───────────── 1. Contribution ─────────────
+
+// `coin` is a NEW coin this transaction creates for the contract under a fresh
+// random nonce; the contributor's wallet pays for it and takes change.
+// `refundCommit` = refundKey(coin.nonce, secret) computed by the client.
+export circuit submitContribution(coin: ShieldedCoinInfo, milestoneId: Uint<8>, refundCommit: Bytes<32>): [] {
+    assert(status == CampaignStatus.FUNDING, "Campaign is not accepting contributions");
+    assert(blockTimeLt(deadline), "The funding deadline has passed");
+    assert(coin.color == tokenColor, "Contributions must be paid in the campaign's token");
+    assert(coin.value > 0, "A contribution must be greater than zero");
+    const m = disclose(milestoneId);
+    assertMilestone(m);
+    const key = disclose(coin.nonce);
+    assert(!pot.member(key) && !spentCoins.member(key), "A coin with that nonce was already used");
+
+    const value = disclose(coin.value);
+    const newRaised = (milestoneRaised.lookup(m) + value) as Uint<128>;
+    assert(newRaised <= milestoneAllocation.lookup(m), "Contribution exceeds what this milestone still needs");
+
+    receiveShielded(disclose(coin));
+    pot.insertCoin(key, disclose(coin), right<ZswapCoinPublicKey, ContractAddress>(kernel.self()));
+    coinMilestone.insert(key, m);
+    refundCommitment.insert(key, disclose(refundCommit));
+
+    milestoneRaised.insert(m, newRaised);
+    milestoneOpenCoins.insert(m, (milestoneOpenCoins.lookup(m) + 1) as Uint<64>);
+    totalRaised = (totalRaised + value) as Uint<128>;
+    contributionCount.increment(1);
+}
+
+// ───────────── 2. Funding finalization (anyone may call) ─────────────
+
+export circuit finalizeFunding(): [] {
+    assert(status == CampaignStatus.FUNDING, "Funding has already been finalized");
+    if (totalRaised >= fundingTarget) {
+        status = CampaignStatus.FUNDED;
+    } else {
+        assert(blockTimeGte(deadline), "Funding is still open and the target is not reached");
+        status = CampaignStatus.FAILED_REFUNDABLE;
+    }
+}
+
+// ───────────── 3. Evidence ─────────────
+
+// Milestones are released in order: milestone m+1 cannot be submitted until
+// milestone m has been approved.
+export circuit submitMilestoneEvidence(milestoneId: Uint<8>, sha256: Bytes<32>): [] {
+    assertOrganizer();
+    const m = disclose(milestoneId);
+    assertMilestone(m);
+    assert(status == CampaignStatus.FUNDED || status == CampaignStatus.IN_PROGRESS,
+           "Campaign is not funded");
+    const ms = milestoneStatus.lookup(m);
+    assert(ms == MilestoneStatus.LOCKED || ms == MilestoneStatus.REJECTED,
+           "Milestone evidence is already under review or approved");
+    if (m == 1) {
+        const prev = milestoneStatus.lookup(0);
+        assert(prev == MilestoneStatus.APPROVED || prev == MilestoneStatus.RELEASED,
+               "The previous milestone must be approved first");
+    }
+    if (m == 2) {
+        const prev = milestoneStatus.lookup(1);
+        assert(prev == MilestoneStatus.APPROVED || prev == MilestoneStatus.RELEASED,
+               "The previous milestone must be approved first");
+    }
+
+    evidenceHash.insert(m, disclose(sha256));
+    evidenceRound.insert(m, (evidenceRound.lookup(m) + 1) as Uint<32>);
+    approvalCount.insert(m, 0);
+    rejectionCount.insert(m, 0);
+    milestoneStatus.insert(m, MilestoneStatus.EVIDENCE_SUBMITTED);
+    status = CampaignStatus.IN_PROGRESS;
+}
+
+// ───────────── 4/5. Two-of-three review ─────────────
+
+export circuit approveMilestone(milestoneId: Uint<8>): [] {
+    const m = disclose(milestoneId);
+    castVote(m, true);
+    const n = (approvalCount.lookup(m) + 1) as Uint<8>;
+    approvalCount.insert(m, n);
+    if (n >= 2) {
+        milestoneStatus.insert(m, MilestoneStatus.APPROVED);
+    }
+}
+
+// Two rejections send the milestone back to the organizer for new evidence.
+export circuit rejectMilestone(milestoneId: Uint<8>): [] {
+    const m = disclose(milestoneId);
+    castVote(m, false);
+    const n = (rejectionCount.lookup(m) + 1) as Uint<8>;
+    rejectionCount.insert(m, n);
+    if (n >= 2) {
+        milestoneStatus.insert(m, MilestoneStatus.REJECTED);
+    }
+}
+
+// ───────────── 6. Payout ─────────────
+
+// The designated beneficiary claims ONE escrowed coin of an approved milestone
+// into the wallet that submits this transaction (sendShielded only notifies
+// the caller, so the beneficiary must submit the claim themselves).
+export circuit claimMilestoneCoin(coinKey: Bytes<32>): [] {
+    assert(status == CampaignStatus.IN_PROGRESS || status == CampaignStatus.CANCELLED,
+           "Campaign is not releasing funds");
+    const key = disclose(coinKey);
+    assert(pot.member(key), "No such coin in escrow");
+    const m = coinMilestone.lookup(key);
+    assert(milestoneStatus.lookup(m) == MilestoneStatus.APPROVED, "Milestone has not been approved by two reviewers");
+    assert(roleKey(pad(32, "openpalm:beneficiary"), campaignId, beneficiarySecretKey())
+           == milestoneBeneficiary.lookup(m), "Only the milestone's beneficiary can claim");
+
+    const coin = pot.lookup(key);
+    sendShielded(coin, left<ZswapCoinPublicKey, ContractAddress>(ownPublicKey()), coin.value);
+    pot.remove(key);
+    spentCoins.insert(key, true);
+    releasedTotal = (releasedTotal + coin.value) as Uint<128>;
+
+    const open = (milestoneOpenCoins.lookup(m) - 1) as Uint<64>;
+    milestoneOpenCoins.insert(m, open);
+    if (open == 0) {
+        milestoneStatus.insert(m, MilestoneStatus.RELEASED);
+    }
+}
+
+// ───────────── 7. Refund ─────────────
+
+// Allowed when the campaign failed, or was cancelled (then only for coins of
+// milestones that were not already approved for release).
+export circuit refundContribution(coinKey: Bytes<32>): [] {
+    const key = disclose(coinKey);
+    assert(pot.member(key), "No such contribution in escrow (already refunded or released?)");
+    const m = coinMilestone.lookup(key);
+    assert(status == CampaignStatus.FAILED_REFUNDABLE
+           || (status == CampaignStatus.CANCELLED && milestoneStatus.lookup(m) != MilestoneStatus.APPROVED),
+           "This contribution is not refundable");
+    assert(refundKey(key, refundSecret(key)) == refundCommitment.lookup(key),
+           "Refund secret does not match this contribution");
+
+    const coin = pot.lookup(key);
+    sendShielded(coin, left<ZswapCoinPublicKey, ContractAddress>(ownPublicKey()), coin.value);
+    pot.remove(key);
+    spentCoins.insert(key, false);
+    refundedTotal = (refundedTotal + coin.value) as Uint<128>;
+    milestoneOpenCoins.insert(m, (milestoneOpenCoins.lookup(m) - 1) as Uint<64>);
+}
+
+// ───────────── 8. Completion and cancellation ─────────────
+
+export circuit completeCampaign(): [] {
+    assert(status == CampaignStatus.IN_PROGRESS, "Campaign is not in progress");
+    assert(milestoneStatus.lookup(0) == MilestoneStatus.RELEASED
+           && milestoneStatus.lookup(1) == MilestoneStatus.RELEASED
+           && milestoneStatus.lookup(2) == MilestoneStatus.RELEASED,
+           "Every milestone must be released first");
+    status = CampaignStatus.COMPLETED;
+}
+
+// The platform can stop a campaign but can never move its money: cancelling
+// only makes unapproved contributions refundable to their contributors.
+export circuit cancelCampaign(): [] {
+    assert(roleKey(pad(32, "openpalm:admin"), campaignId, adminSecretKey()) == platformAdmin,
+           "Only the platform administrator can cancel");
+    assert(status == CampaignStatus.FUNDING || status == CampaignStatus.FUNDED
+           || status == CampaignStatus.IN_PROGRESS, "Campaign can no longer be cancelled");
+    status = CampaignStatus.CANCELLED;
+}

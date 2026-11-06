@@ -1,0 +1,33 @@
+// OpenPalm — MockShieldedUSD ("tUSD")
+//
+// TEST TOKEN. NO MONETARY VALUE. Never deploy as a real currency.
+//
+// A bare shielded faucet so a fresh devnet / Preprod has coins to contribute:
+// anyone can mint up to MAX_MINT of this contract's shielded token to any
+// coin public key. Pattern reference: midnight-examples private-tip-jar
+// tip-token.compact.
+//
+// PRIVACY: mint amounts and the recipient's output are part of the public mint
+// effect, and whoever picks `nonce` knows the minted coin. That is why the
+// OpenPalm client never contributes a minted coin directly: it contributes a
+// FRESH coin (new random nonce) that the wallet pays for by spending the
+// minted one.
+
+pragma language_version 0.23;
+import CompactStandardLibrary;
+
+export ledger mintCount: Counter;
+export ledger totalMinted: Uint<128>;
+
+export circuit mint(recipient: ZswapCoinPublicKey, amount: Uint<64>, nonce: Bytes<32>): [] {
+    assert(disclose(amount) > 0, "Mint amount must be greater than zero");
+    assert(disclose(amount) <= 1000000000, "Faucet limit: at most 1,000,000,000 base units per mint");
+    mintShieldedToken(
+        pad(32, "openpalm:tusd"),
+        disclose(amount),
+        disclose(nonce),
+        left<ZswapCoinPublicKey, ContractAddress>(disclose(recipient))
+    );
+    totalMinted = (totalMinted + disclose(amount)) as Uint<128>;
+    mintCount.increment(1);
+}
