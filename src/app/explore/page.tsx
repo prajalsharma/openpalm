@@ -6,7 +6,8 @@ import type { CampaignCategory } from '@/types/domain';
 import { Container } from '@/components/ui/container';
 import { SearchForm } from '@/components/explore/search-form';
 import { ExploreFilters } from '@/components/explore/filters';
-import { CampaignCard, CampaignGrid } from '@/components/campaign/campaign-card';
+import { CampaignCard } from '@/components/campaign/campaign-card';
+import { ExploreGrid } from '@/components/explore/explore-grid';
 import { EmptyState } from '@/components/ui/empty';
 import { ButtonLink } from '@/components/ui/button';
 import { CATEGORIES, categoryLabel } from '@/lib/ui/labels';
@@ -43,9 +44,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   nextParams.set('page', String(page + 1));
 
   return (
-    <Container className="pt-10 sm:pt-14">
-      <h1 className="text-xl font-semibold sm:text-2xl">{heading}</h1>
-      <p className="mt-2 text-md text-ink-2">
+    <Container className="pt-12 sm:pt-20">
+      <h1 className="rise text-[clamp(2rem,4vw,2.75rem)] leading-tight font-semibold">{heading}</h1>
+      <p className="mt-3 text-md text-ink-2">
         {total === 0 ? 'No live campaigns match.' : `${total} live campaign${total === 1 ? '' : 's'}. Every one is reviewed before it goes live.`}
       </p>
       <SearchForm defaultValue={q} className="mt-6 max-w-xl" hidden={{ category, sort: sort === 'featured' ? undefined : sort }} />
@@ -55,11 +56,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       <div className="mt-10">
         {items.length ? (
           <>
-            <CampaignGrid>
-              {items.map((c) => (
-                <CampaignCard key={c.id} campaign={c} />
-              ))}
-            </CampaignGrid>
+            <ExploreGrid items={items.map((c) => ({ id: c.id, node: <CampaignCard campaign={c} className="w-full" /> }))} />
             {more ? (
               <div className="mt-14 flex justify-center">
                 <ButtonLink href={`/explore?${nextParams.toString()}`} variant="secondary" scroll={false}>

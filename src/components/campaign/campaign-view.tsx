@@ -37,7 +37,7 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
         <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-pending/40 bg-pending-soft px-3 py-1 text-xs font-semibold text-pending-ink">
           {DEMO_LABEL}. tUSD has no monetary value.
         </p>
-        <h1 className="mt-4 max-w-4xl text-xl font-semibold sm:text-2xl lg:text-3xl">
+        <h1 className="mt-4 max-w-4xl text-[clamp(1.9rem,4vw,3.25rem)] leading-[1.06] font-semibold tracking-[-0.03em]">
           <span style={{ viewTransitionName: vtName('title', campaign.slug) }}>{campaign.title}</span>
         </h1>
         <p className="mt-4 max-w-3xl text-md text-ink-2">{campaign.summary}</p>
@@ -48,7 +48,7 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16 lg:gap-y-0">
           <div className="order-1 min-w-0 lg:order-none lg:col-start-1 lg:row-start-1">
-            <CoverImage src={campaign.coverImageUrl} alt={campaign.title} ratio="16/9" priority cover={{ ...coverFacts(campaign), size: 'page' }} vtName={vtName('cover', campaign.slug)} />
+            <CoverImage src={campaign.coverImageUrl} alt={campaign.title} ratio="16/9" priority parallax cover={{ ...coverFacts(campaign), size: 'page' }} vtName={vtName('cover', campaign.slug)} />
           </div>
           <div className="order-3 min-w-0 lg:order-none lg:col-start-1 lg:row-start-2">
             {campaign.appStatus === 'suspended' ? (
@@ -120,11 +120,11 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
           </div>
 
           <aside className="order-2 lg:sticky lg:top-24 lg:order-none lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start" aria-label="Pledges and progress">
-            <div className="enter rounded-lg border border-line bg-surface p-6 shadow-panel">
+            <div className="enter rounded-xl bg-surface p-6 shadow-[0_0_0_1px_var(--line),var(--shadow)]">
               <PledgeFigures campaignId={campaign.id} verifyHref={verifyHref} boardHref={`/offers?campaign=${encodeURIComponent(campaign.id)}`} />
             </div>
             {campaign.appStatus === 'live' ? (
-              <div className="mt-4 rounded-lg border border-line bg-surface p-6">
+              <div className="mt-4 rounded-xl bg-surface p-6 shadow-[0_0_0_1px_var(--line)]">
                 <h2 className="sr-only">Pledge to this campaign</h2>
                 <PledgePanel campaign={{ id: campaign.id, chainCampaignId: campaign.chainCampaignId, slug: campaign.slug, title: campaign.title }} terms={null} />
               </div>
@@ -143,8 +143,8 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
                   </ul>
                 </section>
               ) : null}
-              <Link href={verifyHref} className="flex w-fit items-center gap-2 rounded-sm text-sm font-semibold text-accent-ink underline-offset-4 hover:underline">
-                <ShieldCheck className="size-4" aria-hidden /> Open the public record
+              <Link href={verifyHref} className="flex w-fit items-center gap-2 rounded-sm text-sm font-semibold text-accent-ink">
+                <ShieldCheck className="size-4" aria-hidden /> <span className="link-u">Open the public record</span>
               </Link>
               <p className="text-xs text-ink-3">{TUSD_DISCLAIMER}</p>
             </div>

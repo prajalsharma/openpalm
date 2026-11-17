@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { motion, useReducedMotion } from 'motion/react';
 import type { CampaignCategory } from '@/types/domain';
 import { CATEGORIES } from '@/lib/ui/labels';
 import { cn } from '@/lib/ui/cn';
@@ -19,6 +20,7 @@ function href(q: string | undefined, category: CampaignCategory | undefined, sor
 
 export function ExploreFilters({ q, category, sort }: { q?: string; category?: CampaignCategory; sort: Sort }) {
   const router = useRouter();
+  const reduce = useReducedMotion();
   const options: { value?: CampaignCategory; label: string }[] = [{ label: 'All' }, ...CATEGORIES.map((c) => ({ value: c.value, label: c.label }))];
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -31,12 +33,17 @@ export function ExploreFilters({ q, category, sort }: { q?: string; category?: C
                 <Link
                   href={href(q, o.value, sort)}
                   aria-current={active ? 'page' : undefined}
+                  scroll={false}
                   className={cn(
-                    'inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold transition-colors duration-150',
-                    active ? 'bg-accent text-on-accent' : 'text-ink-2 hover:bg-accent-soft hover:text-accent-ink',
+                    'relative inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold transition-[color,transform] duration-200 active:scale-[0.97]',
+                    active ? 'text-on-accent' : 'text-ink-2 hover:text-accent-ink',
                   )}
                 >
-                  {o.label}
+                  {/* The active pill slides between categories (shared layout), 0.24s. */}
+                  {active ? (
+                    <motion.span layoutId="explore-cat" className="absolute inset-0 rounded-full bg-accent" transition={{ duration: reduce ? 0 : 0.24, ease: [0.23, 1, 0.32, 1] }} />
+                  ) : null}
+                  <span className="relative">{o.label}</span>
                 </Link>
               </li>
             );

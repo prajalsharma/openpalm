@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { Hex } from '@/lib/chain/types';
 import type { CampaignTerms, PledgeReceipt } from '@/types/offers';
 import { useWallet } from '@/components/chain/wallet-provider';
@@ -10,6 +10,10 @@ import { WalletPanel } from '@/components/chain/wallet-panel';
 import { ChainErrorNotice } from '@/components/chain/chain-error';
 import { Button } from '@/components/ui/button';
 import { Field, Input, describedBy } from '@/components/ui/field';
+import NumberFlow from '@number-flow/react';
+import { motion, useReducedMotion } from 'motion/react';
+import { DrawCheck } from '@/components/motion/draw-check';
+import { FLOW_TIMING } from '@/components/motion/stat-flow';
 import { Notice } from '@/components/ui/notice';
 import { Hash } from '@/components/ui/hash';
 import { BackupKeysButton } from '@/components/keys/backup-keys';
@@ -39,6 +43,7 @@ type Phase =
 /** Pledge = a signed Offer File (give tUSD, want this campaign's allocation). Nothing leaves the wallet now. */
 export function PledgePanel({ campaign, terms }: Props) {
   const ids = useId();
+  const reduce = useReducedMotion();
   const { session, adapter } = useWallet();
   const [text, setText] = useState('');
   const [touched, setTouched] = useState(false);
@@ -112,7 +117,7 @@ export function PledgePanel({ campaign, terms }: Props) {
     return (
       <div className="enter space-y-5" role="status">
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-1 size-5 shrink-0 text-verified" aria-hidden />
+          <DrawCheck size={28} className="mt-0.5" />
           <div>
             <p className="text-md font-semibold text-heading">Pledge signed and published</p>
             <p className="mt-1 text-sm text-ink-2">
@@ -159,8 +164,20 @@ export function PledgePanel({ campaign, terms }: Props) {
       <div>
         <p className="label">Your pledge</p>
         <p className="mt-2 flex items-baseline gap-2">
-          <span className={cn('figure text-[2.75rem] leading-none font-semibold', amount && amount > 0n ? 'text-heading' : 'text-ink-3')}>
-            {amount && amount > 0n ? formatAmount(amount) : '0'}
+          {/* One roll per edit (NumberFlow), never a scrubbed figure. Screen readers get the exact text. */}
+          <span className={cn('figure text-[2.75rem] leading-none font-semibold transition-colors duration-200', amount && amount > 0n ? 'text-heading' : 'text-ink-3')}>
+            <span aria-hidden>
+              <NumberFlow
+                value={amount && amount > 0n ? Number(amount) / 1_000_000 : 0}
+                format={{ maximumFractionDigits: 6 }}
+                locales="en-US"
+                transformTiming={FLOW_TIMING.transform}
+                spinTiming={FLOW_TIMING.spin}
+                opacityTiming={FLOW_TIMING.opacity}
+                respectMotionPreference
+              />
+            </span>
+            <span className="sr-only">{amount && amount > 0n ? formatAmount(amount) : '0'}</span>
           </span>
           <span className="text-base font-medium text-ink-2">{TUSD_SYMBOL}</span>
         </p>
@@ -181,11 +198,12 @@ export function PledgePanel({ campaign, terms }: Props) {
                   setTouched(true);
                 }}
                 className={cn(
-                  'figure h-11 rounded-md border text-sm font-semibold transition-colors duration-150 disabled:opacity-50',
-                  on ? 'border-accent bg-accent text-on-accent' : 'border-line-strong text-ink hover:border-accent hover:text-accent-ink',
+                  'figure relative h-11 rounded-md border text-sm font-semibold transition-[border-color,color,transform] duration-200 active:scale-[0.97] disabled:opacity-50',
+                  on ? 'border-accent text-on-accent' : 'border-line-strong text-ink hover:border-accent hover:text-accent-ink',
                 )}
               >
-                {q}
+                {on ? <motion.span layoutId={`${ids}-quick`} className="absolute inset-0 rounded-[calc(var(--radius-md)-1px)] bg-accent" transition={{ duration: reduce ? 0 : 0.24, ease: [0.23, 1, 0.32, 1] }} /> : null}
+                <span className="relative">{q}</span>
               </button>
             );
           })}

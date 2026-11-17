@@ -12,7 +12,7 @@ import { cn } from '@/lib/ui/cn';
 /** Grid item for campaign lists. The whole card is one link; progress comes from the pledge summary. */
 export function CampaignCard({ campaign, progress, className }: { campaign: Campaign; progress?: ReactNode; className?: string }) {
   return (
-    <article className={cn('lift group relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface hover:border-line-strong', className)}>
+    <article className={cn('card-hover group relative flex flex-col overflow-hidden rounded-lg border bg-surface', className)}>
       <CoverImage src={campaign.coverImageUrl} alt={campaign.title} className="rounded-none" cover={coverFacts(campaign)} vtName={vtName('cover', campaign.slug)} />
       <div className="flex flex-1 flex-col p-5">
         <p className="text-sm text-ink-3">
