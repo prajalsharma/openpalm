@@ -1,0 +1,15 @@
+node_modules
+.next
+.next-*
+.env
+.env.local
+.env*.local
+contracts/managed/**/keys
+contracts/managed/**/zkir
+public/zk
+scripts/poc/out
+coverage
+playwright-report
+test-results
+.vault
+midnight-level-db

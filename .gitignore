@@ -16,3 +16,5 @@ contracts/managed/**/keys/
 contracts/managed/**/zkir/
 public/zk/
 .next-*/
+.vercel
+.env*
