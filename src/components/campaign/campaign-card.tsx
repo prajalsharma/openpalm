@@ -3,6 +3,8 @@ import { coverFacts } from '@/lib/ui/campaign-meta';
 import type { ReactNode } from 'react';
 import type { Campaign } from '@/types/domain';
 import { CoverImage } from './cover-image';
+import { PhotoCredit } from './photo-cover';
+import { photoFor } from '@/lib/ui/campaign-photos';
 import { CardProgress } from '@/components/pledge/card-progress';
 import { Status } from '@/components/ui/status';
 import { categoryLabel, VERIFICATION } from '@/lib/ui/labels';
@@ -31,6 +33,7 @@ export function CampaignCard({ campaign, progress, className }: { campaign: Camp
           <Status tone={VERIFICATION[campaign.organizerVerification].tone}>{VERIFICATION[campaign.organizerVerification].label}</Status>
         </p>
         <div className="mt-auto pt-5">{progress ?? <CardProgress campaignId={campaign.id} target={campaign.targetAmount} />}</div>
+        {photoFor(campaign.slug) && !campaign.coverImageUrl ? <PhotoCredit photo={photoFor(campaign.slug)!} className="mt-4" /> : null}
       </div>
     </article>
   );

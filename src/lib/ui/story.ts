@@ -27,9 +27,9 @@ export const CHAPTERS: Chapter[] = [
     id: 'leak',
     title: 'Donor lists leak.',
     stat: { value: 92_845, caption: 'donors named in one leak' },
-    line: 'In 2022 a crowdfunding platform’s database was leaked: the names, emails and locations of 92,845 donors, then the full donor history of every campaign. Newsrooms contacted donors and published their names.',
+    line: 'In 2022 the database of the crowdfunding platform GiveSendGo was leaked: the names, emails and locations of 92,845 donors, then the full donor history of every campaign. Newsrooms contacted donors and published their names.',
     long: [
-      'In 2022 a crowdfunding platform’s database was leaked. The first release held the names, email addresses and locations of 92,845 donors. A second release added the full donor history of every campaign on the site.',
+      'In 2022 the database of the crowdfunding platform GiveSendGo was leaked. The first release held the names, email addresses and locations of 92,845 donors. A second release added the full donor history of every campaign on the site.',
       'Newsrooms went through the files, contacted donors and published their names. Whatever anyone thinks of the cause, a donor list that exists can be leaked, and once it is out it cannot be taken back.',
     ],
     answer: 'OpenPalm keeps no donor list. There is nothing to leak.',

@@ -18,6 +18,8 @@ import { TUSD_DISCLAIMER } from '@/lib/ui/format';
 import { coverFacts, DEMO_LABEL } from '@/lib/ui/campaign-meta';
 import { vtName } from '@/components/motion/view-transition';
 import { WhoSeesWhat } from './who-sees-what';
+import { PhotoCredit } from './photo-cover';
+import { photoFor } from '@/lib/ui/campaign-photos';
 
 /** The full campaign page. Progress comes from the pledge summary; nothing here is typed in. */
 export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
@@ -48,7 +50,8 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16 lg:gap-y-0">
           <div className="order-1 min-w-0 lg:order-none lg:col-start-1 lg:row-start-1">
-            <CoverImage src={campaign.coverImageUrl} alt={campaign.title} ratio="16/9" priority parallax cover={{ ...coverFacts(campaign), size: 'page' }} vtName={vtName('cover', campaign.slug)} />
+            <CoverImage src={campaign.coverImageUrl} alt={campaign.title} ratio="16/9" priority parallax sizes="(min-width: 1024px) 760px, 100vw" cover={{ ...coverFacts(campaign), size: 'page' }} vtName={vtName('cover', campaign.slug)} />
+            {!campaign.coverImageUrl && photoFor(campaign.slug) ? <PhotoCredit photo={photoFor(campaign.slug)!} className="mt-2.5" /> : null}
           </div>
           <div className="order-3 min-w-0 lg:order-none lg:col-start-1 lg:row-start-2">
             {campaign.appStatus === 'suspended' ? (

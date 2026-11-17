@@ -1,6 +1,8 @@
 import { cn } from '@/lib/ui/cn';
 import { RegionCover } from './region-cover';
 import { CoverParallax } from '@/components/home/cover-parallax';
+import { PhotoCover } from './photo-cover';
+import { photoFor } from '@/lib/ui/campaign-photos';
 
 /** Campaign cover. Reserves its aspect ratio so nothing shifts on load. Without a photo, a generated region cover. */
 export function CoverImage({
@@ -12,6 +14,7 @@ export function CoverImage({
   cover,
   vtName,
   parallax,
+  sizes = '(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw',
 }: {
   src: string | null;
   alt: string;
@@ -24,7 +27,10 @@ export function CoverImage({
   vtName?: string;
   /** Drift the cover a few px against the scroll (campaign page hero). */
   parallax?: boolean;
+  /** next/image sizes for a demonstration photo cover. */
+  sizes?: string;
 }) {
+  const photo = !src ? photoFor(cover?.seed) : null;
   const aspect = { '3/2': 'aspect-[3/2]', '16/9': 'aspect-video', '4/3': 'aspect-[4/3]', '21/9': 'aspect-[21/9]' }[ratio];
   const style = vtName ? ({ viewTransitionName: vtName } as React.CSSProperties) : undefined;
   return (
@@ -49,6 +55,10 @@ export function CoverImage({
           decoding="async"
           className="absolute inset-0 size-full object-cover"
         />
+      ) : photo ? (
+        <div className="absolute inset-0">
+          <PhotoCover photo={photo} seed={cover?.seed ?? alt} region={cover?.region ?? null} category={cover?.category ?? ''} size={cover?.size} sizes={sizes} priority={priority} />
+        </div>
       ) : (
         <div className="absolute inset-0" role="img" aria-label={`${alt}${cover?.region ? `, ${cover.region}` : ''}`}>
           <RegionCover seed={cover?.seed ?? alt} region={cover?.region ?? null} category={cover?.category ?? ''} size={cover?.size} />

@@ -8,6 +8,7 @@ import { SearchForm } from '@/components/explore/search-form';
 import { ExploreFilters } from '@/components/explore/filters';
 import { CampaignCard } from '@/components/campaign/campaign-card';
 import { ExploreGrid } from '@/components/explore/explore-grid';
+import { DemoCampaignCards } from '@/components/home/campaign-showcase';
 import { EmptyState } from '@/components/ui/empty';
 import { ButtonLink } from '@/components/ui/button';
 import { CATEGORIES, categoryLabel } from '@/lib/ui/labels';
@@ -73,6 +74,17 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             {q || category ? 'Try a broader word, or browse all categories.' : 'Campaigns appear here once they pass review and three named reviewers sign off.'}
           </EmptyState>
         )}
+        {!items.length && !q && !category ? (
+          <section aria-labelledby="demos-h" className="mt-16">
+            <h2 id="demos-h" className="text-lg font-semibold">
+              Demonstration campaigns
+            </h2>
+            <p className="mt-2 max-w-2xl text-base text-ink-2">
+              Previews of the three test-network demonstrations, built from real flood responses. They open for pledges once reviewers sign off. They are not real appeals.
+            </p>
+            <DemoCampaignCards layout="row" className="mt-8" />
+          </section>
+        ) : null}
       </div>
     </Container>
   );

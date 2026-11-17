@@ -21,3 +21,15 @@ OpenPalm's web front end uses or adapts the following open-source work. Full lic
 - **Aceternity "Compare"**: considered and not used; its licence is not MIT.
 
 Inspiration only, nothing copied: The Pudding (sticky scrollytelling, footnotes), Our World in Data (source lines), Signal, Apple, Proton, Stripe and GiveDirectly (voice and sourcing patterns). See `docs/design/MOTION_REFERENCES.md`.
+
+## Photographs
+
+Illustrative photos of each demonstration campaign's region (real places, not the projects themselves). Files in `public/campaigns/`. Each licence was checked on the source page. Shown with a credit line wherever the photo appears.
+
+| File | Subject | Author | Licence | Source | Changes |
+|---|---|---|---|---|---|
+| `demo-nepal-trishuli-footbridge.webp` | Trishuli River bridge at Malekhu, Nepal | Anup Sadi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Trishuli_River_bridge_at_Malekhu.jpg) | Cropped (date stamp removed), resized to 1600px, converted to WebP |
+| `demo-bhutan-haa-shelter-water.webp` | River in the Haa valley, Bhutan | Vinayaraj | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Haa_valley,_Ha_-_during_LGFC_-_Bhutan_2019_(18).jpg) | Resized to 1600px, converted to WebP |
+| `demo-aceh-clean-water.webp` | Rice fields in Gayo Lues, Aceh, Indonesia | a_rabin (via Flickr) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Gayo_Lues_rice_fields.jpg) | Resized to 1600px, converted to WebP |
+
+The two CC BY-SA images are adapted (cropped or resized); those adapted files are shared under the same licence, CC BY-SA 4.0.
