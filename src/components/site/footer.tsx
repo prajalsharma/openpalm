@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Logo } from './logo';
+import { OnchainFooter } from './onchain-footer';
 import { TUSD_DISCLAIMER } from '@/lib/ui/format';
 
 const COLS = [
@@ -14,6 +15,7 @@ const COLS = [
   {
     label: 'Proof',
     links: [
+      { href: '/why', text: 'Why OpenPalm exists' },
       { href: '/verify', text: 'Verify a pledge or campaign' },
       { href: '/#how-it-works', text: 'How pledges work' },
       { href: '/#privacy', text: 'What stays private' },
@@ -31,10 +33,10 @@ const COLS = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-32 border-t border-line">
+    <footer className="site-footer mt-32 border-t border-line">
       <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr] lg:px-8">
         <div className="max-w-xs">
-          <Logo height={28} />
+          <Logo size="footer" />
           <p className="mt-4 text-base font-medium text-accent-ink">Private giving. Public proof.</p>
           <p className="mt-3 text-sm text-ink-3">Running on a test network. {TUSD_DISCLAIMER}</p>
         </div>
@@ -42,13 +44,14 @@ export function SiteFooter() {
           <nav key={c.label} aria-label={c.label} className="flex flex-col gap-3 text-sm">
             <p className="label">{c.label}</p>
             {c.links.map((l) => (
-              <Link key={l.href} className="w-fit font-medium text-ink-2 transition-colors duration-150 hover:text-accent-ink" href={l.href}>
+              <Link key={l.href} className="link-u w-fit font-medium text-ink-2 transition-colors duration-200 hover:text-accent-ink" href={l.href}>
                 {l.text}
               </Link>
             ))}
           </nav>
         ))}
       </div>
+      <OnchainFooter />
     </footer>
   );
 }
