@@ -411,8 +411,8 @@ export function CreateWizard() {
                   <Input {...ctrl(`m${i}.beneficiary`, true)} placeholder="e.g. Northside Clinic billing office" value={m.beneficiaryLabel} onChange={(e) => setMilestone(i, { beneficiaryLabel: e.target.value }, `m${i}.beneficiary`)} />
                 </Field>
               ))}
-              <Notice title="How payouts reach them">
-                After approval, an admin links each payout to the recipient&apos;s OpenPalm account. The recipient registers their own key, and only that key can claim the money.
+              <Notice title="Sensitive beneficiary? Keep their details private.">
+                The name above is public. If the person could be harmed by being identified (medical need, a survivor of violence, someone at risk), use a neutral label such as &ldquo;Patient, St. Nicholas Hospital&rdquo; and put their details in the evidence. Evidence files open only for the three named reviewers. The public sees that the reviewers checked it and a fingerprint of the file, never the file itself.
               </Notice>
             </>
           ) : null}
@@ -478,9 +478,9 @@ const STEP_HINTS = [
   'Supporters see this next to the campaign. An admin verifies organisers before anything goes live.',
   'The target is fixed on chain when the campaign goes live.',
   'Break the target into costs. Supporters see this table on the campaign page.',
-  'Money is released in this order. The three amounts must add up to your target exactly.',
+  'Reviewers check these in order. The three amounts must add up to your target exactly.',
   'Reviewers approve a milestone only when these documents are provided.',
-  'Each payout goes to a named recipient, not to you by default.',
+  'Name who the money is for. Keep sensitive people private: their details go in the reviewer-only evidence.',
   'An admin reviews your campaign before it goes live. You can still edit it if they ask for changes.',
 ];
 

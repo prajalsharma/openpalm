@@ -21,9 +21,9 @@ const TEXT: Record<Tone, string> = {
 };
 
 /** Dot-and-word status for real states only. The word carries the meaning; colour supports it. */
-export function Status({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
+export function Status({ tone, children, className, pulse }: { tone: Tone; children: ReactNode; className?: string; pulse?: boolean }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-sm font-semibold', TEXT[tone], className)}>
+    <span className={cn('inline-flex items-center gap-1.5 text-sm font-semibold', TEXT[tone], pulse && 'pulse-once', className)}>
       <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT[tone])} />
       {children}
     </span>

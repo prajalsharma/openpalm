@@ -1,4 +1,5 @@
-import Link from 'next/link';
+import { TransitionLink, vtName } from '@/components/motion/view-transition';
+import { coverFacts } from '@/lib/ui/campaign-meta';
 import type { ReactNode } from 'react';
 import type { Campaign } from '@/types/domain';
 import { CoverImage } from './cover-image';
@@ -11,8 +12,8 @@ import { cn } from '@/lib/ui/cn';
 /** Grid item for campaign lists. The whole card is one link; progress comes from the pledge summary. */
 export function CampaignCard({ campaign, progress, className }: { campaign: Campaign; progress?: ReactNode; className?: string }) {
   return (
-    <article className={cn('group relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface transition-[border-color,box-shadow] duration-200 hover:border-line-strong hover:shadow-panel', className)}>
-      <CoverImage src={campaign.coverImageUrl} alt="" className="rounded-none" />
+    <article className={cn('lift group relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface hover:border-line-strong', className)}>
+      <CoverImage src={campaign.coverImageUrl} alt={campaign.title} className="rounded-none" cover={coverFacts(campaign)} vtName={vtName('cover', campaign.slug)} />
       <div className="flex flex-1 flex-col p-5">
         <p className="text-sm text-ink-3">
           <span className="font-semibold text-accent-ink">{categoryLabel(campaign.category)}</span>
@@ -20,9 +21,9 @@ export function CampaignCard({ campaign, progress, className }: { campaign: Camp
           <span>{deadlineLabel(campaign.deadline)}</span>
         </p>
         <h3 className="mt-2 text-md leading-snug font-semibold">
-          <Link href={`/campaign/${campaign.slug}`} className="rounded-sm after:absolute after:inset-0 after:rounded-lg">
-            {campaign.title}
-          </Link>
+          <TransitionLink href={`/campaign/${campaign.slug}`} className="rounded-sm after:absolute after:inset-0 after:rounded-lg">
+            <span style={{ viewTransitionName: vtName('title', campaign.slug) }}>{campaign.title}</span>
+          </TransitionLink>
         </h3>
         <p className="mt-2 line-clamp-2 text-sm text-ink-2">{campaign.summary}</p>
         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -39,7 +40,7 @@ export function CampaignCard({ campaign, progress, className }: { campaign: Camp
 export function FeaturedCampaign({ campaign, progress }: { campaign: Campaign; progress?: ReactNode }) {
   return (
     <article className="group relative grid gap-8 md:grid-cols-[1.3fr_1fr] md:items-center md:gap-12">
-      <CoverImage src={campaign.coverImageUrl} alt="" ratio="4/3" priority />
+      <CoverImage src={campaign.coverImageUrl} alt={campaign.title} ratio="4/3" priority cover={{ ...coverFacts(campaign), size: 'page' }} vtName={vtName('cover', campaign.slug)} className="lift" />
       <div>
         <p className="text-sm text-ink-3">
           <span className="font-semibold text-accent-ink">{categoryLabel(campaign.category)}</span>
@@ -47,9 +48,9 @@ export function FeaturedCampaign({ campaign, progress }: { campaign: Campaign; p
           <span>{deadlineLabel(campaign.deadline)}</span>
         </p>
         <h3 className="mt-3 text-xl font-semibold">
-          <Link href={`/campaign/${campaign.slug}`} className="rounded-sm after:absolute after:inset-0 after:rounded-lg group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
-            {campaign.title}
-          </Link>
+          <TransitionLink href={`/campaign/${campaign.slug}`} className="rounded-sm after:absolute after:inset-0 after:rounded-lg group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
+            <span style={{ viewTransitionName: vtName('title', campaign.slug) }}>{campaign.title}</span>
+          </TransitionLink>
         </h3>
         <p className="mt-3 line-clamp-4 text-base text-ink-2">{campaign.summary}</p>
         <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -63,5 +64,5 @@ export function FeaturedCampaign({ campaign, progress }: { campaign: Campaign; p
 }
 
 export function CampaignGrid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{children}</div>;
+  return <div className="reveal-stagger grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{children}</div>;
 }

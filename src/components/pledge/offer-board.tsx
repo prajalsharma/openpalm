@@ -44,7 +44,7 @@ export function OfferBoard({ campaigns, campaignFilter }: { campaigns: BoardCamp
       <section aria-labelledby="figures">
         <h2 id="figures" className="text-lg font-semibold">Four figures, kept apart</h2>
         <p className="mt-2 max-w-2xl text-base text-ink-2">The same funds can back several causes, so one total would mislead. Each campaign shows four separate figures.</p>
-        <dl className="mt-8 grid border-t border-line sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="reveal-stagger mt-8 grid border-t border-line sm:grid-cols-2 lg:grid-cols-4">
           {PLEDGE_FIGURES.map((f, i) => (
             <div key={f.key} className={cn('border-b border-line py-5 sm:pr-6 lg:border-b-0 lg:py-6', i > 0 && 'lg:border-l lg:pl-6', i % 2 === 1 && 'sm:border-l sm:pl-6 lg:pl-6')}>
               <dt className="text-base font-semibold text-heading">{f.label}</dt>
@@ -52,7 +52,7 @@ export function OfferBoard({ campaigns, campaignFilter }: { campaigns: BoardCamp
             </div>
           ))}
         </dl>
-        <div className="mt-10">{selected ? <SelectedCampaign campaign={selected} /> : <CampaignFigures campaigns={campaigns} />}</div>
+        <div className="appear mt-10">{selected ? <SelectedCampaign campaign={selected} /> : <CampaignFigures campaigns={campaigns} />}</div>
       </section>
 
       <section aria-labelledby="pledges">
@@ -110,7 +110,7 @@ function CampaignFigures({ campaigns }: { campaigns: BoardCampaign[] }) {
         </thead>
         <tbody className="divide-y divide-line">
           {r.value.map(({ c, s }) => (
-            <tr key={c.id}>
+            <tr key={c.id} className="row-hover">
               <th scope="row" className="py-4 pl-4 pr-3 font-semibold text-ink sm:pl-0">
                 <Link href={`/offers?campaign=${encodeURIComponent(c.id)}`} className="rounded-sm underline-offset-4 hover:underline">{c.title}</Link>
               </th>
@@ -252,7 +252,7 @@ function OfferRow({ offer: o, campaign }: { offer: OfferView; campaign?: BoardCa
   const want = o.wants.reduce((a, w) => a + w.amount, 0n);
   const shared = o.overlappingOfferIds.length;
   return (
-    <tr>
+    <tr className="row-hover">
       <td className="py-4 pl-4 pr-3 sm:pl-0">
         <Link href={`/offers/${o.offerId}`} className="rounded-sm font-mono text-xs text-accent-ink underline-offset-4 hover:underline" title={o.offerId}>
           {shortHex(o.offerId, 8, 4)}
@@ -273,7 +273,8 @@ function OfferRow({ offer: o, campaign }: { offer: OfferView; campaign?: BoardCa
         {want.toLocaleString('en-US')} <span className="text-xs text-ink-3">units</span>
       </td>
       <td className="px-3 py-4">
-        <Status tone={st.tone}>{st.label}</Status>
+        {/* Re-keyed on status so a change pulses once. */}
+        <Status key={o.status} tone={st.tone} pulse>{st.label}</Status>
       </td>
       <td className="py-4 pl-3 pr-4 text-ink-2 sm:pr-0">{shared ? <span className="font-semibold text-accent-ink">Shared with {shared} other pledge{shared === 1 ? '' : 's'}</span> : 'Only here'}</td>
     </tr>

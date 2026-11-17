@@ -5,6 +5,7 @@ import '@/styles/globals.css';
 import { SiteHeader } from '@/components/site/header';
 import { SiteFooter } from '@/components/site/footer';
 import { WalletProvider } from '@/components/chain/wallet-provider';
+import { ViewTransitionWatcher } from '@/components/motion/view-transition';
 import { siteUrl } from '@/lib/ui/site';
 import { getRepository } from '@/server/repository';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
@@ -59,6 +60,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           Skip to content
         </a>
+        <ViewTransitionWatcher />
         <WalletProvider>
           <SiteHeader profile={profile} />
           <main id="main" className="flex-1">

@@ -4,6 +4,7 @@ import { fetchPledgeSummary } from '@/lib/ui/offers';
 import { formatAmount, percent, TUSD_SYMBOL } from '@/lib/ui/format';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLoaded } from './use-loaded';
+import { SplitBar } from '@/components/ui/progress';
 
 /** Compact progress for lists: settled (chain) and open backing, against the target. Falls back to the published target only. */
 export function CardProgress({ campaignId, target }: { campaignId: string; target: string }) {
@@ -34,10 +35,7 @@ export function CardProgress({ campaignId, target }: { campaignId: string; targe
         </span>
         <span className="figure text-xs text-ink-3">{formatAmount(s.uniqueBacking)} backed</span>
       </p>
-      <div className="flex h-2 w-full overflow-hidden rounded-full bg-accent-soft" role="img" aria-label={`${Math.floor(settledPct)}% settled, ${Math.floor(openPct)}% more backed by open pledges`}>
-        <div className="h-full bg-accent" style={{ width: `${settledPct}%` }} />
-        <div className="h-full bg-sage" style={{ width: `${openPct}%` }} />
-      </div>
+      <SplitBar settled={settledPct} open={openPct} label={`${Math.floor(settledPct)}% settled, ${Math.floor(openPct)}% more backed by open pledges`} />
     </div>
   );
 }

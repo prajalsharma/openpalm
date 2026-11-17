@@ -33,7 +33,7 @@ export function GalleryClient({ view }: { view: GalleryView }) {
   if (view === 'home')
     return (
       <ChainStateFixtures states={all}>
-        <HomeView lead={campaigns[0]!} rest={campaigns.slice(1)} total={4} />
+        <HomeView lead={campaigns[0]!} rest={campaigns.slice(1)} total={3} />
       </ChainStateFixtures>
     );
   if (view === 'campaign' || view === 'campaign-review') {

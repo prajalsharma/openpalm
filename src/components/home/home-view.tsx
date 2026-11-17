@@ -3,16 +3,18 @@ import { ArrowRight } from 'lucide-react';
 import type { Campaign } from '@/types/domain';
 import { Container } from '@/components/ui/container';
 import { ButtonLink } from '@/components/ui/button';
-import { SearchForm } from '@/components/explore/search-form';
 import { CampaignCard, CampaignGrid, FeaturedCampaign } from '@/components/campaign/campaign-card';
 import { EmptyState } from '@/components/ui/empty';
 import { LogoSymbol } from '@/components/site/logo';
 import { CATEGORIES } from '@/lib/ui/labels';
+import { PledgeFlow } from './pledge-flow';
+import { WhoSeesWhat } from '@/components/campaign/who-sees-what';
 
 export function HomeView({ lead, rest, total }: { lead: Campaign | null; rest: Campaign[]; total: number }) {
   return (
     <>
       <HomeHero />
+      <Rules />
 
       {lead ? (
         <section aria-labelledby="featured" className="border-t border-line">
@@ -55,22 +57,25 @@ export function HomeView({ lead, rest, total }: { lead: Campaign | null; rest: C
 }
 
 const RULES: { title: string; body: string }[] = [
-  { title: 'Nothing moves until it is earned.', body: 'Funds settle only when named reviewers attest and the target is met. A copycat appeal has nothing to collect.' },
-  { title: 'Your money stays in your wallet.', body: 'Spend it elsewhere at any time and your pledge ends on its own. No refund step.' },
-  { title: 'Pledging costs you no fee.', body: 'The campaign pays the network fee when it settles.' },
-  { title: 'Anyone can check the totals.', body: 'Verify pages read straight from the chain. No wallet or account needed.' },
+  { title: 'Nothing moves until it is earned.', body: 'Funds settle only when three named reviewers attest and the target is met. A copycat appeal has nothing to collect.' },
+  { title: 'Your money stays in your wallet.', body: 'A pledge is a signed promise, not a transfer. Spend the money elsewhere and the pledge ends on its own.' },
+  { title: 'Pledging costs you nothing.', body: 'No fee to pledge. The campaign pays the network fee when it settles.' },
+  { title: 'Anyone can check the totals.', body: 'Verify pages read straight from the chain. No wallet, no account, no trust in us required.' },
 ];
 
 export function HomeHero() {
   return (
-    <Container className="pb-16 pt-12 sm:pb-20 sm:pt-20">
-      <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16">
-        <div className="enter">
-          <h1 className="max-w-[15ch] text-[2.5rem] leading-[1.05] font-semibold sm:text-[3.25rem] lg:text-[3.75rem]">
-            Back the causes you trust. Stay unnamed. Prove it happened.
+    <Container className="pb-20 pt-10 sm:pb-24 sm:pt-16">
+      <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+        <div className="rise">
+          <h1 className="text-[2.25rem] leading-[1.06] font-semibold sm:text-[3rem] lg:text-[3.25rem]">
+            <span className="block">Proof for every cause.</span>
+            <span className="block text-accent-ink">Privacy where it protects people.</span>
           </h1>
-          <p className="mt-6 max-w-xl text-md text-ink-2 sm:text-lg sm:leading-8">Your money stays with you until the cause is verified and funded.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          <p className="max-w-xl pt-6 text-md text-ink-2 sm:text-lg sm:leading-8">
+            Nothing moves until named reviewers attest and the target is met. Until then your money stays in your wallet, and no donor list exists.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-8">
             <ButtonLink href="/explore" size="lg">
               Discover causes
             </ButtonLink>
@@ -78,25 +83,35 @@ export function HomeHero() {
               Verify a campaign
             </ButtonLink>
           </div>
-          <SearchForm className="mt-10 max-w-lg" />
         </div>
+        <PledgeFlow className="enter" />
+      </div>
+    </Container>
+  );
+}
 
-        <section aria-labelledby="rules" className="enter rounded-xl bg-brand-surface p-6 text-on-brand-surface sm:p-8">
-          <div className="flex items-center justify-between gap-4">
-            <h2 id="rules" className="text-lg font-semibold text-on-brand-surface">How your money is protected</h2>
-            <LogoSymbol size={32} onDark />
+function Rules() {
+  return (
+    <section aria-labelledby="rules" className="brand-panel">
+      <Container className="py-20 sm:py-24">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)] lg:gap-20">
+          <div className="reveal">
+            <LogoSymbol size={36} onDark />
+            <h2 id="rules" className="mt-6 max-w-[16ch] text-xl font-semibold text-on-brand-surface sm:text-2xl">Why a copycat appeal can&apos;t collect</h2>
+            <p className="mt-4 max-w-sm text-base text-on-brand-surface/75">Scams follow every disaster. Here there is nothing to take until the right people sign and the goal is real.</p>
           </div>
-          <ol className="mt-6 divide-y divide-on-brand-surface/12">
-            {RULES.map((r) => (
-              <li key={r.title} className="py-4 first:pt-0 last:pb-0">
-                <p className="text-base font-semibold text-on-brand-surface">{r.title}</p>
-                <p className="mt-1 text-sm leading-6 text-on-brand-surface/75">{r.body}</p>
+          <ol className="reveal-stagger grid gap-x-12 gap-y-10 sm:grid-cols-2">
+            {RULES.map((r, i) => (
+              <li key={r.title} className="border-t border-on-brand-surface/15 pt-6">
+                <span aria-hidden className="figure text-sm font-semibold text-sage">{String(i + 1).padStart(2, '0')}</span>
+                <h3 className="mt-3 text-md font-semibold text-on-brand-surface">{r.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-on-brand-surface/75">{r.body}</p>
               </li>
             ))}
           </ol>
-        </section>
-      </div>
-    </Container>
+        </div>
+      </Container>
+    </section>
   );
 }
 
@@ -112,11 +127,11 @@ function HowItWorks() {
     <section id="how-it-works" aria-labelledby="how" className="scroll-mt-20 border-t border-line bg-surface">
       <Container className="py-20 sm:py-24">
         <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-20">
-          <div>
+          <div className="reveal">
             <h2 id="how" className="text-xl font-semibold sm:text-2xl">How a pledge works</h2>
             <p className="mt-4 max-w-sm text-base text-ink-2">A pledge is a signed promise, not a transfer. Nothing leaves your wallet until the campaign settles.</p>
           </div>
-          <ol className="border-t border-line">
+          <ol className="reveal-stagger border-t border-line">
             {STEPS.map((s, i) => (
               <li key={s.title} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 border-b border-line py-6 sm:grid-cols-[3rem_14rem_minmax(0,1fr)] sm:gap-x-6">
                 <span aria-hidden className="pt-0.5 text-sm font-semibold text-accent-ink">{String(i + 1).padStart(2, '0')}</span>
@@ -135,25 +150,13 @@ function PrivacyLine() {
   return (
     <section id="privacy" aria-labelledby="privacy-h" className="scroll-mt-20 border-t border-line">
       <Container className="py-20 sm:py-24">
-        <h2 id="privacy-h" className="max-w-2xl text-xl font-semibold sm:text-2xl">Givers stay private. Causes and outcomes are public.</h2>
-        <div className="mt-12 grid gap-10 md:grid-cols-2 md:gap-16">
-          <div>
-            <h3 className="label !text-accent-ink">Private</h3>
-            <ul className="mt-4 space-y-3 text-base text-ink-2">
-              <li>Who gave. The chain sees a shielded coin, not a person. There is no donor list.</li>
-              <li>Your pledge receipts. They stay on this device unless you download a backup.</li>
-              <li>Evidence files. Only the campaign&apos;s reviewers and admins can open them.</li>
-            </ul>
-          </div>
-          <div>
-            <h3 className="label !text-accent-ink">Public</h3>
-            <ul className="mt-4 space-y-3 text-base text-ink-2">
-              <li>Organisers and reviewers, by name.</li>
-              <li>Pledge amounts on the shared board, and every settled total.</li>
-              <li>Reviewer attestations and evidence fingerprints, on chain.</li>
-            </ul>
-          </div>
+        <div className="reveal max-w-2xl">
+          <h2 id="privacy-h" className="text-xl font-semibold sm:text-2xl">Who sees what</h2>
+          <p className="mt-4 text-base text-ink-2">
+            Privacy is on for every giver at no cost. It matters most for people giving to causes that are dangerous to support, and for beneficiaries whose need is sensitive.
+          </p>
         </div>
+        <WhoSeesWhat className="mt-12" />
       </Container>
     </section>
   );

@@ -9,6 +9,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Status } from '@/components/ui/status';
 import { cn } from '@/lib/ui/cn';
+import { CountUp } from '@/components/motion/count-up';
+import { SplitBar } from '@/components/ui/progress';
 import { useLoaded } from './use-loaded';
 
 /** Campaign progress as four separate figures from CampaignPledgeSummary. Never a single blended "raised" number. */
@@ -49,20 +51,18 @@ export function PledgeFiguresView({ summary: s, verifyHref, boardHref }: { summa
         {s.lockedOnChain ? <Status tone="verified">Target met, locked</Status> : null}
       </div>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-        {settledKnown ? <span className="figure text-[2.5rem] leading-none font-semibold text-heading">{formatAmount(s.settled)}</span> : <span className="text-lg font-semibold text-ink-3">Not readable right now</span>}
+        {settledKnown ? <CountUp value={s.settled} format={(v) => formatAmount(v)} className="text-[2.5rem] leading-none font-semibold text-heading" /> : <span className="text-lg font-semibold text-ink-3">Not readable right now</span>}
         {settledKnown ? <span className="text-base text-ink-2">{TUSD_SYMBOL}</span> : null}
       </p>
       <p className="mt-2 text-sm text-ink-2">
         of <span className="figure font-semibold text-ink">{formatAmount(s.targetFunding)}</span> {TUSD_SYMBOL} target
       </p>
-      <div
-        className="mt-5 flex h-2 w-full overflow-hidden rounded-full bg-accent-soft"
-        role="img"
-        aria-label={`${Math.floor(settledPct)}% of the target settled${openPct > 0 ? `, ${Math.floor(openPct)}% more backed by open pledges` : ''}`}
-      >
-        <div className="h-full bg-accent transition-[width] duration-200" style={{ width: `${settledPct}%` }} />
-        <div className="h-full bg-sage transition-[width] duration-200" style={{ width: `${openPct}%` }} />
-      </div>
+      <SplitBar
+        className="mt-5"
+        settled={settledPct}
+        open={openPct}
+        label={`${Math.floor(settledPct)}% of the target settled${openPct > 0 ? `, ${Math.floor(openPct)}% more backed by open pledges` : ''}`}
+      />
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-3">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-accent" />Settled</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2 rounded-full bg-sage" />Backed by open pledges</span>
@@ -96,7 +96,7 @@ export function FigureList({ summary: s, className, dense }: { summary: PledgeSu
           <div key={f.key} className={cn('grid grid-cols-[minmax(0,1fr)_auto] gap-x-4', dense ? 'py-2.5' : 'py-3')}>
             <dt className="text-sm font-semibold text-ink">{f.label}</dt>
             <dd className="figure text-right text-base font-semibold text-heading">
-              {value}
+              {value === 'Unavailable' ? value : <CountUp value={v} format={(x) => formatAmount(x)} />}
               {value !== 'Unavailable' ? <span className="ml-1 text-xs font-medium text-ink-3">{TUSD_SYMBOL}</span> : null}
             </dd>
             <dd className="col-span-2 mt-0.5 text-xs leading-5 text-ink-3">{f.key === 'settled' && !settledKnown ? 'The chain could not be read just now, so no settled figure is shown.' : f.def}</dd>

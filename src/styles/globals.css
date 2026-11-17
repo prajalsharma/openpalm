@@ -52,6 +52,9 @@
   --danger-soft: color-mix(in oklab, #b3402f 9%, var(--ivory));
   --focus: var(--forest);
   --shadow: 0 1px 2px color-mix(in oklab, var(--deep) 6%, transparent), 0 12px 32px -12px color-mix(in oklab, var(--deep) 14%, transparent);
+  --shadow-lifted: 0 2px 4px color-mix(in oklab, var(--deep) 6%, transparent), 0 18px 40px -16px color-mix(in oklab, var(--deep) 26%, transparent);
+  --ring-halo: color-mix(in oklab, var(--forest) 22%, transparent);
+  --header-glass: color-mix(in oklab, var(--ivory) 72%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -84,6 +87,9 @@
     --danger-soft: color-mix(in oklab, #b3402f 16%, var(--dark));
     --focus: var(--sage);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.5);
+    --shadow-lifted: 0 2px 4px rgb(0 0 0 / 0.35), 0 20px 44px -16px rgb(0 0 0 / 0.65);
+    --ring-halo: color-mix(in oklab, var(--sage) 26%, transparent);
+    --header-glass: color-mix(in oklab, var(--dark) 70%, transparent);
   }
 }
 
@@ -113,6 +119,9 @@
   --danger-soft: color-mix(in oklab, #b3402f 16%, var(--dark));
   --focus: var(--sage);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.5);
+  --shadow-lifted: 0 2px 4px rgb(0 0 0 / 0.35), 0 20px 44px -16px rgb(0 0 0 / 0.65);
+  --ring-halo: color-mix(in oklab, var(--sage) 26%, transparent);
+  --header-glass: color-mix(in oklab, var(--dark) 70%, transparent);
 }
 
 @theme inline {
@@ -175,6 +184,8 @@
   --shadow-panel: var(--shadow);
 
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow-lift: var(--shadow-lifted);
 }
 
 @layer base {
@@ -216,8 +227,10 @@
   }
   :focus-visible {
     outline: 2px solid var(--focus);
-    outline-offset: 2px;
-    border-radius: 6px;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px var(--ring-halo);
+    border-radius: 8px;
+    transition: outline-offset 150ms var(--ease-out-expo), box-shadow 150ms var(--ease-out-expo);
   }
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']) {
@@ -254,10 +267,169 @@
     letter-spacing: -0.02em;
   }
 
-  /* Page entrance for content that is already visible by default (200ms). */
+  /* Page entrance for content that is already visible by default. */
   .enter {
-    animation: enter 220ms var(--ease-out-quart) both;
+    animation: enter 320ms var(--ease-out-expo) both;
   }
+}
+
+/* ───────── Motion system (transform/opacity only; all off under reduced motion) ─────────
+ * Storyboard for a page (absolute ms from first paint):
+ *     0  header in place (no motion)
+ *     0  .rise children step in, 50ms apart, 360ms each, ease-out-expo
+ *   on view  .reveal sections fade-rise via scroll timeline (Chromium) or stay static
+ *   on view  bars grow from 0 (scaleX), figures count up (JS, see CountUp)
+ */
+.rise > * {
+  animation: rise 380ms var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+.rise > :nth-child(1) { --i: 0; }
+.rise > :nth-child(2) { --i: 1; }
+.rise > :nth-child(3) { --i: 2; }
+.rise > :nth-child(4) { --i: 3; }
+.rise > :nth-child(5) { --i: 4; }
+.rise > :nth-child(6) { --i: 5; }
+.rise > :nth-child(7) { --i: 6; }
+.rise > :nth-child(n + 8) { --i: 7; }
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Scroll-driven reveal where supported; content is fully visible otherwise. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+  .reveal-stagger > * {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+/* Mount transitions for elements that appear after load (notices, results, panels). */
+.appear {
+  transition: opacity 260ms var(--ease-out-expo), transform 260ms var(--ease-out-expo);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Bars grow from zero (transform only). Set --to as a 0..1 fraction inline. */
+.bar-fill {
+  transform-origin: left center;
+  transform: scaleX(var(--to, 0));
+  animation: bar-grow 900ms var(--ease-out-expo) both;
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Status chips pulse once when their status changes (React re-keys them). */
+.pulse-once {
+  position: relative;
+}
+.pulse-once::after {
+  content: '';
+  position: absolute;
+  inset: -3px -6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0;
+  animation: pulse-once 900ms var(--ease-out-expo) 1;
+  pointer-events: none;
+}
+@keyframes pulse-once {
+  0% { opacity: 0.18; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+
+/* Interactive surfaces: lift 2px with a brand-tinted shadow, settle on press. */
+.lift {
+  transition: transform 200ms var(--ease-out-expo), box-shadow 200ms var(--ease-out-expo), border-color 200ms var(--ease-out-expo);
+}
+@media (hover: hover) {
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lifted);
+  }
+}
+.lift:active {
+  transform: translateY(0) scale(0.995);
+}
+.row-hover {
+  transition: background-color 160ms var(--ease-out-expo);
+}
+@media (hover: hover) {
+  .row-hover:hover {
+    background-color: color-mix(in oklab, var(--accent-soft) 45%, transparent);
+  }
+}
+
+/* Header: solid at top, one restrained glass treatment once the page scrolls. */
+.site-header {
+  background: var(--bg);
+}
+@supports (animation-timeline: scroll()) {
+  .site-header {
+    animation: header-glass linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 96px;
+  }
+}
+@keyframes header-glass {
+  to {
+    background: var(--header-glass);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 1px 0 var(--line), 0 10px 28px -20px color-mix(in oklab, var(--deep) 40%, transparent);
+  }
+}
+
+/* Deep Forest panels: fine topographic texture in sage at very low opacity. */
+.brand-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--brand-surface);
+  color: var(--on-brand-surface);
+}
+.brand-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320' fill='none' stroke='%23B8CEBE' stroke-width='1'%3E%3Cpath d='M-20 60 C 60 20, 120 100, 200 60 S 300 20, 340 70'/%3E%3Cpath d='M-20 100 C 60 60, 120 140, 200 100 S 300 60, 340 110'/%3E%3Cpath d='M-20 140 C 60 100, 120 180, 200 140 S 300 100, 340 150'/%3E%3Cpath d='M-20 180 C 60 140, 120 220, 200 180 S 300 140, 340 190'/%3E%3Cpath d='M-20 220 C 60 180, 120 260, 200 220 S 300 180, 340 230'/%3E%3Cpath d='M-20 260 C 60 220, 120 300, 200 260 S 300 220, 340 270'/%3E%3Cpath d='M-20 300 C 60 260, 120 340, 200 300 S 300 260, 340 310'/%3E%3Cpath d='M-20 20 C 60 -20, 120 60, 200 20 S 300 -20, 340 30'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 320px 320px;
+  pointer-events: none;
+}
+
+/* Route changes: a short cross-fade; campaign covers and titles morph between list and page. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out-expo);
 }
 
 /* Theme-specific brand marks: render both, show one. */
@@ -282,7 +454,7 @@
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
 }
 
@@ -296,7 +468,7 @@
 }
 
 .skeleton {
-  background: linear-gradient(90deg, var(--sunken) 0%, var(--line) 50%, var(--sunken) 100%);
+  background: linear-gradient(90deg, var(--sunken) 0%, color-mix(in oklab, var(--accent-soft) 70%, var(--sunken)) 50%, var(--sunken) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
 }
@@ -314,4 +486,242 @@
     animation: none;
     background: var(--sunken);
   }
+  .reveal,
+  .reveal-stagger > *,
+  .rise > *,
+  .bar-fill,
+  .site-header {
+    animation: none !important;
+  }
+  .lift:hover {
+    transform: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ───────── Hero pledge flow (see components/home/pledge-flow.tsx) ─────────
+ * Base styles = final state. Animations run the 12s story from the start state.
+ */
+@property --flow-pct {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 100;
+}
+.flow {
+  --flow-t: 12s;
+  position: relative;
+  aspect-ratio: 7 / 5;
+  container-type: inline-size;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.flow-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.flow-path-faint,
+.flow-path-pulse,
+.flow-path-solid {
+  fill: none;
+  stroke-linecap: round;
+}
+.flow-path-faint {
+  stroke: var(--sage);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+}
+.flow-path-pulse {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-dasharray: 8 100;
+  stroke-dashoffset: -100;
+  opacity: 0;
+}
+.flow-path-solid {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 0;
+}
+.flow-line-b,
+.flow-line-c {
+  opacity: 0.25;
+}
+.flow-coin {
+  position: absolute;
+  left: 21.4%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+}
+.flow-coin-disc {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  width: clamp(3.25rem, 13cqi, 5rem);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--brand-surface);
+  color: var(--on-brand-surface);
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 12%, transparent), var(--shadow);
+}
+.flow-coin-label {
+  font-size: clamp(0.7rem, 2.4cqi, 0.9rem);
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.flow-card {
+  position: absolute;
+  left: 54%;
+  width: 42.5%;
+  translate: 0 -50%;
+  display: grid;
+  gap: clamp(0.25rem, 1.2cqi, 0.5rem);
+  padding: clamp(0.45rem, 2cqi, 0.85rem) clamp(0.55rem, 2.4cqi, 1rem);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-size: clamp(0.7rem, 2.65cqi, 0.95rem);
+  line-height: 1.25;
+}
+.flow-card-a { top: 19%; border-color: color-mix(in oklab, var(--verified) 45%, var(--line)); }
+.flow-card-b { top: 50%; opacity: 0.6; }
+.flow-card-c { top: 81%; opacity: 0.6; }
+.flow-track {
+  height: clamp(4px, 1cqi, 6px);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+.flow-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+}
+.flow-fill-a { transform: scaleX(1); background: var(--verified); }
+.flow-fill-b { transform: scaleX(0.42); background: var(--sage); }
+.flow-fill-c { transform: scaleX(0.27); background: var(--sage); }
+.flow-status {
+  display: grid;
+  font-weight: 600;
+}
+.flow-state {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+.flow-state-live { opacity: 0; color: var(--accent-ink); }
+.flow-state-done { opacity: 1; }
+.flow-check { width: 1.05em; height: 1.05em; stroke-dasharray: 30; stroke-dashoffset: 0; }
+.flow-pct {
+  counter-reset: flow-pct var(--flow-pct);
+}
+.flow-pct::after {
+  content: counter(flow-pct) '% funded';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flow-coin-disc { animation: flow-coin var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-path-faint { animation: flow-draw var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-path-pulse { animation: flow-pulse var(--flow-t) linear infinite; }
+  .flow-path-solid { animation: flow-solid var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-line-b, .flow-line-c { animation: flow-fade-line var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-card-b, .flow-card-c { animation: flow-fade-card var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-card-a { animation: flow-card-a var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-fill-a { animation: flow-fill-a var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-pct { animation: flow-count var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-card-a .flow-state-live, .flow-card-b .flow-state-live, .flow-card-c .flow-state-live { animation: flow-state-live var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-card-a .flow-state-done { animation: flow-state-done-a var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-card-b .flow-state-done, .flow-card-c .flow-state-done { animation: flow-state-done-bc var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow-check { animation: flow-check var(--flow-t) var(--ease-out-expo) infinite; }
+  .flow:hover *,
+  .flow:hover *::after {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes flow-coin {
+  0% { opacity: 0; transform: scale(0.7); }
+  5%, 92% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96); }
+}
+@keyframes flow-draw {
+  0%, 4% { stroke-dashoffset: 100; opacity: 0; }
+  5% { opacity: 1; }
+  16%, 92% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes flow-pulse {
+  0%, 16% { stroke-dashoffset: 8; opacity: 0; }
+  17% { opacity: 1; }
+  30% { stroke-dashoffset: -100; opacity: 1; }
+  31%, 100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes flow-fill-a {
+  0%, 30% { transform: scaleX(0.62); background: var(--accent); opacity: 1; }
+  48% { transform: scaleX(1); background: var(--accent); opacity: 1; }
+  52%, 92% { transform: scaleX(1); background: var(--verified); opacity: 1; }
+  100% { transform: scaleX(1); background: var(--verified); opacity: 0; }
+}
+@keyframes flow-count {
+  0%, 30% { --flow-pct: 62; }
+  48%, 100% { --flow-pct: 100; }
+}
+@keyframes flow-solid {
+  0%, 48% { stroke-dashoffset: 100; opacity: 1; }
+  58%, 92% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes flow-check {
+  0%, 52% { stroke-dashoffset: 30; }
+  60%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes flow-card-a {
+  0%, 48% { border-color: var(--line); transform: translateY(0); opacity: 1; }
+  53% { transform: translateY(-2px); opacity: 1; }
+  58%, 92% { border-color: color-mix(in oklab, var(--verified) 45%, var(--line)); transform: translateY(0); opacity: 1; }
+  100% { border-color: var(--line); opacity: 0.85; }
+}
+@keyframes flow-state-live {
+  0%, 4% { opacity: 0; }
+  10%, 50% { opacity: 1; }
+  55%, 100% { opacity: 0; }
+}
+@keyframes flow-state-done-a {
+  0%, 51% { opacity: 0; }
+  57%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes flow-state-done-bc {
+  0%, 56% { opacity: 0; }
+  64%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes flow-fade-line {
+  0%, 52% { opacity: 1; }
+  64%, 92% { opacity: 0.25; }
+  100% { opacity: 0; }
+}
+@keyframes flow-fade-card {
+  0%, 52% { opacity: 1; }
+  64%, 92% { opacity: 0.6; }
+  100% { opacity: 0.6; }
 }

@@ -6,17 +6,17 @@ import { cn } from '@/lib/ui/cn';
 
 export const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold select-none ' +
-    'transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out-quart)] ' +
-    'active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 ' +
+    'transition-[background-color,border-color,color,transform,box-shadow] duration-200 ease-[var(--ease-out-expo)] ' +
+    'hover:-translate-y-px active:translate-y-0 active:scale-[0.98] motion-reduce:hover:translate-y-0 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 ' +
     '[&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-on-accent hover:bg-accent-hover',
+        primary: 'bg-accent text-on-accent shadow-[0_1px_0_color-mix(in_oklab,var(--deep)_30%,transparent)] hover:bg-accent-hover hover:shadow-[var(--shadow-lifted)]',
         secondary: 'border border-accent/70 bg-transparent text-accent-ink hover:border-accent hover:bg-accent-soft',
         ghost: 'text-ink-2 hover:bg-sunken hover:text-ink',
         danger: 'border border-danger/50 bg-transparent text-danger-ink hover:bg-danger-soft',
-        link: 'h-auto rounded-sm px-0 text-accent-ink underline-offset-4 hover:underline',
+        link: 'h-auto rounded-sm px-0 text-accent-ink underline-offset-4 hover:translate-y-0 hover:underline',
       },
       size: {
         sm: 'h-9 px-4 text-sm',

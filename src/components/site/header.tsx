@@ -45,7 +45,7 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur-md supports-[backdrop-filter]:bg-bg/85">
+    <header className="site-header sticky top-0 z-30 border-b border-line" style={{ viewTransitionName: 'site-header' }}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-4 sm:px-6 lg:px-8">
         <Link href="/" className="shrink-0 rounded-md" aria-label="OpenPalm home">
           <Logo height={28} />

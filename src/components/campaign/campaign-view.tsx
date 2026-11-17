@@ -15,6 +15,9 @@ import { PledgeFigures } from '@/components/pledge/pledge-figures';
 import { PledgePanel } from '@/components/pledge/pledge-panel';
 import { categoryLabel, VERIFICATION } from '@/lib/ui/labels';
 import { TUSD_DISCLAIMER } from '@/lib/ui/format';
+import { coverFacts, DEMO_LABEL } from '@/lib/ui/campaign-meta';
+import { vtName } from '@/components/motion/view-transition';
+import { WhoSeesWhat } from './who-sees-what';
 
 /** The full campaign page. Progress comes from the pledge summary; nothing here is typed in. */
 export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
@@ -31,7 +34,12 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
           <span aria-hidden className="mx-2">/</span>
           <Link href={`/explore?category=${campaign.category}`} className="rounded-sm hover:text-accent-ink">{categoryLabel(campaign.category)}</Link>
         </nav>
-        <h1 className="mt-4 max-w-4xl text-xl font-semibold sm:text-2xl lg:text-3xl">{campaign.title}</h1>
+        <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-pending/40 bg-pending-soft px-3 py-1 text-xs font-semibold text-pending-ink">
+          {DEMO_LABEL}. tUSD has no monetary value.
+        </p>
+        <h1 className="mt-4 max-w-4xl text-xl font-semibold sm:text-2xl lg:text-3xl">
+          <span style={{ viewTransitionName: vtName('title', campaign.slug) }}>{campaign.title}</span>
+        </h1>
         <p className="mt-4 max-w-3xl text-md text-ink-2">{campaign.summary}</p>
         <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="text-ink-2">Organised by <span className="font-semibold text-ink">{campaign.organizerName}</span></span>
@@ -40,7 +48,7 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-16 lg:gap-y-0">
           <div className="order-1 min-w-0 lg:order-none lg:col-start-1 lg:row-start-1">
-            <CoverImage src={campaign.coverImageUrl} alt={campaign.title} ratio="16/9" priority />
+            <CoverImage src={campaign.coverImageUrl} alt={campaign.title} ratio="16/9" priority cover={{ ...coverFacts(campaign), size: 'page' }} vtName={vtName('cover', campaign.slug)} />
           </div>
           <div className="order-3 min-w-0 lg:order-none lg:col-start-1 lg:row-start-2">
             {campaign.appStatus === 'suspended' ? (
@@ -55,7 +63,14 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
               <Paragraphs text={campaign.description} className="prose-body mt-5" />
             </section>
 
-            <section aria-labelledby="milestones" className="mt-16">
+            <section aria-labelledby="who" className="reveal mt-16">
+              <h2 id="who" className="text-lg font-semibold">Who sees what</h2>
+              <div className="mt-5">
+                <WhoSeesWhat variant="campaign" />
+              </div>
+            </section>
+
+            <section aria-labelledby="milestones" className="reveal mt-16">
               <h2 id="milestones" className="text-lg font-semibold">Milestones</h2>
               <p className="mt-2 max-w-prose text-base text-ink-2">
                 Named reviewers attest to each milestone&apos;s evidence in public. They vouch for the work; they never hold the money.
@@ -66,7 +81,7 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
             </section>
 
             {campaign.budget.length ? (
-              <section aria-labelledby="budget" className="mt-16">
+              <section aria-labelledby="budget" className="reveal mt-16">
                 <h2 id="budget" className="text-lg font-semibold">Budget</h2>
                 <div className="mt-5">
                   <BudgetTable lines={campaign.budget} target={campaign.targetAmount} />
@@ -74,7 +89,7 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
               </section>
             ) : null}
 
-            <section aria-labelledby="evidence" className="mt-16">
+            <section aria-labelledby="evidence" className="reveal mt-16">
               <h2 id="evidence" className="text-lg font-semibold">Evidence</h2>
               <p className="mt-2 max-w-prose text-base text-ink-2">Files stay private to reviewers. Their fingerprints (SHA-256) are committed on chain so nobody can swap them later.</p>
               <div className="mt-6">
@@ -82,7 +97,7 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
               </div>
             </section>
 
-            <section aria-labelledby="activity" className="mt-16">
+            <section aria-labelledby="activity" className="reveal mt-16">
               <h2 id="activity" className="text-lg font-semibold">Recorded transactions</h2>
               <div className="mt-5">
                 <TxHistory transactions={transactions} />
@@ -90,7 +105,7 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
             </section>
 
             {campaign.faq.length ? (
-              <section aria-labelledby="faq" className="mt-16">
+              <section aria-labelledby="faq" className="reveal mt-16">
                 <h2 id="faq" className="text-lg font-semibold">Questions</h2>
                 <dl className="mt-5 divide-y divide-line border-y border-line">
                   {campaign.faq.map((f) => (
@@ -105,7 +120,7 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
           </div>
 
           <aside className="order-2 lg:sticky lg:top-24 lg:order-none lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start" aria-label="Pledges and progress">
-            <div className="rounded-lg border border-line bg-surface p-6 shadow-panel">
+            <div className="enter rounded-lg border border-line bg-surface p-6 shadow-panel">
               <PledgeFigures campaignId={campaign.id} verifyHref={verifyHref} boardHref={`/offers?campaign=${encodeURIComponent(campaign.id)}`} />
             </div>
             {campaign.appStatus === 'live' ? (
