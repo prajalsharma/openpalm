@@ -6,7 +6,8 @@ import type { Campaign, CampaignCopilotResult } from '@/types/domain';
 import { campaignDraftSchema } from '@/lib/ai/schemas';
 import { apiFetch } from '@/lib/ui/api';
 import { Button, ButtonLink } from '@/components/ui/button';
-import { Field, Input, Select, Textarea, describedBy } from '@/components/ui/field';
+import { Field, Input, Textarea, describedBy } from '@/components/ui/field';
+import { Listbox } from '@/components/ui/listbox';
 import { Notice } from '@/components/ui/notice';
 import { ProgressBar } from '@/components/ui/progress';
 import { BudgetTable } from '@/components/campaign/budget-table';
@@ -216,16 +217,14 @@ export function CreateWizard() {
                 <Input {...ctrl('title')} value={form.title} onChange={(e) => set('title', e.target.value)} maxLength={120} />
               </Field>
               <Field id={fid('category')} label="Category" error={err('category')} aside={tag('category')}>
-                <Select {...ctrl('category')} value={form.category} onChange={(e) => set('category', e.target.value as DraftForm['category'])}>
-                  <option value="" disabled>
-                    Choose one
-                  </option>
-                  {CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </Select>
+                <Listbox
+                  {...ctrl('category')}
+                  aria-labelledby={`${fid('category')}-label`}
+                  value={form.category}
+                  placeholder="Choose one"
+                  options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))}
+                  onChange={(v) => set('category', v as DraftForm['category'])}
+                />
               </Field>
               <Field id={fid('summary')} label="Summary" hint="One paragraph shown on campaign lists." error={err('summary')} aside={tag('summary')}>
                 <Textarea {...ctrl('summary', true)} rows={3} value={form.summary} onChange={(e) => set('summary', e.target.value)} maxLength={600} />

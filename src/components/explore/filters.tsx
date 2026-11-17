@@ -6,8 +6,14 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { CampaignCategory } from '@/types/domain';
 import { CATEGORIES } from '@/lib/ui/labels';
 import { cn } from '@/lib/ui/cn';
+import { Listbox } from '@/components/ui/listbox';
 
 type Sort = 'featured' | 'newest' | 'ending_soon';
+const SORTS: { value: Sort; label: string }[] = [
+  { value: 'featured', label: 'Featured' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'ending_soon', label: 'Ending soon' },
+];
 
 function href(q: string | undefined, category: CampaignCategory | undefined, sort: Sort) {
   const p = new URLSearchParams();
@@ -23,7 +29,7 @@ export function ExploreFilters({ q, category, sort }: { q?: string; category?: C
   const reduce = useReducedMotion();
   const options: { value?: CampaignCategory; label: string }[] = [{ label: 'All' }, ...CATEGORIES.map((c) => ({ value: c.value, label: c.label }))];
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
       <nav aria-label="Categories" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex gap-1 whitespace-nowrap">
           {options.map((o) => {
@@ -50,18 +56,19 @@ export function ExploreFilters({ q, category, sort }: { q?: string; category?: C
           })}
         </ul>
       </nav>
-      <div className="flex items-center gap-2">
-        <label htmlFor="sort" className="text-sm font-semibold text-ink-2">Sort</label>
-        <select
+      <div className="flex items-center gap-3">
+        <label id="sort-label" htmlFor="sort" className="text-sm font-semibold text-ink-2">
+          Sort
+        </label>
+        <Listbox<Sort>
           id="sort"
+          size="sm"
+          aria-labelledby="sort-label"
           value={sort}
-          onChange={(e) => router.push(href(q, category, e.target.value as Sort))}
-          className="h-10 rounded-md border border-line-strong bg-surface px-3 text-sm text-ink hover:border-ink-3 focus-visible:border-accent focus-visible:outline-none"
-        >
-          <option value="featured">Featured</option>
-          <option value="newest">Newest</option>
-          <option value="ending_soon">Ending soon</option>
-        </select>
+          options={SORTS}
+          onChange={(v) => router.push(href(q, category, v), { scroll: false })}
+          className="h-10 w-44 rounded-full"
+        />
       </div>
     </div>
   );

@@ -16,7 +16,8 @@ import type { CampaignTerms } from '@/types/offers';
 import { receiptStatus } from '@/components/dashboard/receipts';
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select, Textarea } from '@/components/ui/field';
+import { Field, Input, Textarea } from '@/components/ui/field';
+import { Listbox } from '@/components/ui/listbox';
 import { Status } from '@/components/ui/status';
 import { Notice } from '@/components/ui/notice';
 import { EmptyState } from '@/components/ui/empty';
@@ -204,7 +205,7 @@ function Components() {
           <Input id="g2" aria-invalid defaultValue="abc" />
         </Field>
         <Field id="g3" label="Category">
-          <Select id="g3" defaultValue="medical"><option value="medical">Medical</option></Select>
+          <Listbox id="g3" value="medical" options={[{ value: 'medical', label: 'Medical' }]} onChange={() => {}} />
         </Field>
         <Field id="g4" label="Story">
           <Textarea id="g4" rows={2} />

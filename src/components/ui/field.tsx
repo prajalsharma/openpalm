@@ -15,16 +15,7 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return <textarea className={cn(control, 'min-h-28 py-2.5 leading-relaxed', className)} {...props} />;
 }
 
-export function Select({ className, children, ...props }: ComponentProps<'select'>) {
-  return (
-    <select className={cn(control, 'h-11 appearance-none bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-9', className)} style={{ backgroundImage: CHEVRON }} {...props}>
-      {children}
-    </select>
-  );
-}
-
-const CHEVRON =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6B64' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
+// Selects: use <Listbox> from '@/components/ui/listbox' (brand popover, full keyboard support).
 
 export function Label({ className, ...props }: ComponentProps<'label'>) {
   return <label className={cn('text-sm font-semibold text-ink', className)} {...props} />;
@@ -45,7 +36,9 @@ export function Field({ id, label, hint, error, aside, className, children }: Fi
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <div className="flex items-baseline justify-between gap-3">
-        <Label htmlFor={id}>{label}</Label>
+        <Label htmlFor={id} id={`${id}-label`}>
+          {label}
+        </Label>
         {aside}
       </div>
       {hint ? (

@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import type { Profile } from '@/types/domain';
 import { Button } from '@/components/ui/button';
-import { Field, Select, Textarea } from '@/components/ui/field';
+import { Field, Textarea } from '@/components/ui/field';
+import { Listbox } from '@/components/ui/listbox';
 import { Notice } from '@/components/ui/notice';
 import { apiFetch } from '@/lib/ui/api';
 
@@ -46,19 +47,18 @@ export function ApplicationActions({ campaignId, organizerId, reviewers }: { cam
         <div className="mt-2 grid gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((slot) => (
             <div key={slot} className="flex flex-col gap-1.5">
-              <label htmlFor={`${id}-r${slot}`} className="text-sm text-ink-2">Seat {slot + 1}</label>
-              <Select
+              <label id={`${id}-r${slot}-label`} htmlFor={`${id}-r${slot}`} className="text-sm text-ink-2">Seat {slot + 1}</label>
+              <Listbox
                 id={`${id}-r${slot}`}
-                value={picked[slot]}
-                onChange={(e) => setPicked((p) => p.map((v, i) => (i === slot ? e.target.value : v)) as [string, string, string])}
-              >
-                <option value="">Choose</option>
-                {pool.map((r) => (
-                  <option key={r.id} value={r.id} disabled={picked.includes(r.id) && picked[slot] !== r.id}>
-                    {r.displayName}{r.email ? ` (${r.email})` : ''}
-                  </option>
-                ))}
-              </Select>
+                aria-labelledby={`${id}-r${slot}-label`}
+                value={picked[slot] ?? ''}
+                placeholder="Choose"
+                options={[
+                  { value: '', label: 'Choose' },
+                  ...pool.map((r) => ({ value: r.id, label: `${r.displayName}${r.email ? ` (${r.email})` : ''}`, disabled: picked.includes(r.id) && picked[slot] !== r.id })),
+                ]}
+                onChange={(v) => setPicked((p) => p.map((x, i) => (i === slot ? v : x)) as [string, string, string])}
+              />
             </div>
           ))}
         </div>

@@ -15,6 +15,7 @@ import { Notice } from '@/components/ui/notice';
 import { FigureList } from './pledge-figures';
 import { useLoaded } from './use-loaded';
 import { cn } from '@/lib/ui/cn';
+import { Listbox } from '@/components/ui/listbox';
 
 export interface BoardCampaign {
   id: string;
@@ -186,18 +187,16 @@ function OfferList({ campaigns, selected }: { campaigns: BoardCampaign[]; select
           </nav>
           {campaigns.length ? (
             <>
-              <label htmlFor="board-campaign" className="sr-only">Campaign</label>
-              <select
+              <span id="board-campaign-label" className="sr-only">Campaign</span>
+              <Listbox
                 id="board-campaign"
+                size="sm"
+                aria-labelledby="board-campaign-label"
                 value={selected?.id ?? ''}
-                onChange={(e) => router.push(e.target.value ? `/offers?campaign=${encodeURIComponent(e.target.value)}` : '/offers')}
-                className="h-10 max-w-56 rounded-md border border-line-strong bg-surface px-3 text-sm text-ink hover:border-ink-3 focus-visible:border-accent focus-visible:outline-none"
-              >
-                <option value="">All campaigns</option>
-                {campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>{c.title}</option>
-                ))}
-              </select>
+                options={[{ value: '', label: 'All campaigns' }, ...campaigns.map((c) => ({ value: c.id, label: c.title }))]}
+                onChange={(v) => router.push(v ? `/offers?campaign=${encodeURIComponent(v)}` : '/offers')}
+                className="h-10 w-56 max-w-full rounded-full"
+              />
             </>
           ) : null}
         </div>
