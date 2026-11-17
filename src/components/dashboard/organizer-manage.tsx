@@ -12,7 +12,7 @@ import { TxProgress } from '@/components/chain/tx-progress';
 import { ChainErrorNotice } from '@/components/chain/chain-error';
 import { WalletPanel } from '@/components/chain/wallet-panel';
 import { FundingSummary } from '@/components/campaign/funding-summary';
-import { FinalizePanel } from '@/components/campaign/contribution-panel';
+import { FinalizePanel } from '@/components/dashboard/legacy-finalize';
 import { Button } from '@/components/ui/button';
 import { Notice } from '@/components/ui/notice';
 import { Status } from '@/components/ui/status';
@@ -43,7 +43,7 @@ export function OrganizerManage(props: Props) {
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-14">
       <div className="min-w-0 space-y-12">
         <section aria-labelledby="ms-h">
-          <h2 id="ms-h" className="text-lg font-semibold text-ink">Milestones</h2>
+          <h2 id="ms-h" className="text-lg font-semibold">Milestones</h2>
           <p className="mt-1 max-w-prose text-base text-ink-2">Upload the evidence, then commit its fingerprint on chain. Reviewers are notified once it is committed.</p>
           <ol className="mt-6 divide-y divide-line border-y border-line">
             {[...props.milestones]
@@ -77,7 +77,7 @@ export function OrganizerManage(props: Props) {
           </div>
         ) : null}
         <div className="rounded-lg border border-line bg-surface p-5">
-          <h2 className="mb-3 text-base font-semibold text-ink">Wallet</h2>
+          <h2 className="mb-3 text-base font-semibold">Wallet</h2>
           <WalletPanel compact />
           {!session ? <p className="mt-2 text-sm text-ink-2">Needed to commit evidence. Your organizer key must be on this device.</p> : null}
         </div>
@@ -148,7 +148,7 @@ function MilestoneManage({
   return (
     <li className="py-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-md font-semibold text-ink">
+        <h3 className="text-md font-semibold">
           {milestone.position + 1}. {milestone.title}
         </h3>
         <Status tone={st.tone}>{st.label}</Status>
@@ -235,7 +235,7 @@ function CompleteCampaign({ campaignId, address, state, onDone }: { campaignId: 
   const tx = useTx<TxRef>();
   return (
     <section className="rounded-lg border border-line bg-surface p-5">
-      <h2 className="text-md font-semibold text-ink">Every milestone is paid out</h2>
+      <h2 className="text-md font-semibold">Every milestone is paid out</h2>
       <p className="mt-1 text-base text-ink-2">Mark the campaign complete on chain.</p>
       <div className="mt-4 space-y-3">
         {tx.state.phase === 'running' ? <TxProgress stage={tx.state.stage} /> : null}

@@ -30,6 +30,10 @@ export interface CampaignTerms {
   selfServeThreshold: bigint;
   deadline: number; // unix seconds
   metadataCommitment: Hex;
+  /** platform fee in basis points (max 500), taken at withdraw, never at settle */
+  feeBps?: bigint;
+  /** settle refused until 2-of-3 reviewers approve publication */
+  requirePublicationApproval?: boolean;
 }
 
 export interface OfferLeg {
@@ -139,7 +143,8 @@ export interface ReviewerAttestation {
   round: number;
   slot: 0 | 1 | 2;
   approve: boolean;
-  tx: TxRef;
+  /** The chain records votes, not which tx cast them; null unless the indexer matched it. */
+  tx: TxRef | null;
 }
 
 /** Device-local pledge receipt. Contains nothing that lets anyone else spend. */

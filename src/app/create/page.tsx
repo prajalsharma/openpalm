@@ -16,13 +16,13 @@ export default async function CreatePage() {
   if (profile.role !== 'organizer' && profile.role !== 'admin')
     return (
       <NoAccess
-        title="Organizer access needed"
-        body={`Your account${profile.email ? ` (${profile.email})` : ''} isn't set up to run campaigns yet. Ask the OpenPalm team to enable organizer access, then come back.`}
+        title="Organiser access needed"
+        body={`Your account${profile.email ? ` (${profile.email})` : ''} isn't set up to run campaigns yet. Ask the OpenPalm team to enable organiser access, then come back.`}
       />
     );
   return (
     <Container className="pt-10 sm:pt-14">
-      <h1 className="text-2xl font-semibold text-ink">Start a campaign</h1>
+      <h1 className="text-xl font-semibold sm:text-2xl">Start a campaign</h1>
       <p className="mt-2 max-w-2xl text-md text-ink-2">Eight short steps. Your progress is kept in this browser until you submit.</p>
       <div className="mt-10">
         <CreateWizard />

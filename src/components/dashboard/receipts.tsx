@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { CampaignOnChainState, ContributionReceipt, TxRef } from '@/lib/chain/types';
 import { useWallet } from '@/components/chain/wallet-provider';
 import { useTx } from '@/components/chain/use-tx';
@@ -34,17 +34,23 @@ export function receiptStatus(r: ContributionReceipt, s: CampaignOnChainState | 
   const spent = s.spent.find((x) => x.nonce === r.coinNonce);
   if (spent) return spent.outcome === 'released' ? { tone: 'accent', label: 'Paid to the recipient', refundable: false } : { tone: 'neutral', label: 'Refunded', refundable: false };
   const inPot = s.pot.some((c) => c.nonce === r.coinNonce);
-  if (!inPot) return { tone: 'muted', label: 'Not found in escrow', refundable: false };
+  if (!inPot) return { tone: 'muted', label: 'Not found in the contract', refundable: false };
   const ms = s.milestones[r.milestone];
   if (s.status === 'FAILED_REFUNDABLE') return { tone: 'danger', label: 'Target missed, refund available', refundable: true };
   if (s.status === 'CANCELLED' && ms?.status !== 'APPROVED') return { tone: 'danger', label: 'Cancelled, refund available', refundable: true };
   if (ms?.status === 'APPROVED') return { tone: 'accent', label: 'Approved, waiting for payout', refundable: false };
-  if (ms?.status === 'EVIDENCE_SUBMITTED') return { tone: 'pending', label: 'Held in escrow, evidence in review', refundable: false };
-  return { tone: 'neutral', label: 'Held in escrow', refundable: false };
+  if (ms?.status === 'EVIDENCE_SUBMITTED') return { tone: 'pending', label: 'Held by the contract, evidence in review', refundable: false };
+  return { tone: 'neutral', label: 'Held by the contract', refundable: false };
 }
 
-/** Receipts saved in this browser, with live status and refunds. */
-export function ReceiptsSection() {
+/** Legacy (pre-pledge) contribution receipts saved in this browser, with live status and refunds. */
+export function ReceiptsSection({ hideWhenEmpty, heading }: { hideWhenEmpty?: boolean; heading?: ReactNode } = {}) {
+  const wrap = (node: ReactNode) => (
+    <>
+      {heading}
+      {node}
+    </>
+  );
   const { adapter, session } = useWallet();
   const [receipts, setReceipts] = useState<ContributionReceipt[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -77,23 +83,24 @@ export function ReceiptsSection() {
     void load();
   }, [load]);
 
-  if (loadError) return <Notice tone="danger" role="alert" title="Couldn't open this browser's receipts.">{loadError}</Notice>;
+  if (hideWhenEmpty && (loadError || !receipts || !receipts.length)) return null;
+  if (loadError) return wrap(<Notice tone="danger" role="alert" title="Couldn't open this browser's receipts.">{loadError}</Notice>);
   if (!receipts)
-    return (
+    return wrap(
       <div className="space-y-3" role="status" aria-label="Loading receipts">
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-16 w-full" />
       </div>
     );
   if (!receipts.length)
-    return (
+    return wrap(
       <EmptyState title="No receipts in this browser" action={<ButtonLink href="/explore" variant="secondary">Find a campaign</ButtonLink>}>
         Receipts are saved only where you gave. On a new device, restore your key backup below.
       </EmptyState>
     );
 
   const anyRefundable = receipts.some((r) => receiptStatus(r, chain[r.contractAddress]).refundable);
-  return (
+  return wrap(
     <div className="space-y-4">
       {anyRefundable && !session ? (
         <div className="max-w-sm">

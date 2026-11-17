@@ -19,7 +19,7 @@ export function AiDraftPanel({ current, onApply }: { current: Partial<CampaignDr
 
   return (
     <section aria-labelledby={`${id}-h`} className="rounded-lg border border-line bg-surface p-5">
-      <h2 id={`${id}-h`} className="flex items-center gap-2 text-md font-semibold text-ink">
+      <h2 id={`${id}-h`} className="flex items-center gap-2 text-md font-semibold">
         <Sparkles className="size-4 text-ink-2" aria-hidden /> Draft with AI
       </h2>
       <p className="mt-1 text-sm text-ink-2">Describe the campaign in your own words. You get a suggested draft to edit, not an approval.</p>

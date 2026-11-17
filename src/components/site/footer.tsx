@@ -2,26 +2,52 @@ import Link from 'next/link';
 import { Logo } from './logo';
 import { TUSD_DISCLAIMER } from '@/lib/ui/format';
 
+const COLS = [
+  {
+    label: 'Give',
+    links: [
+      { href: '/explore', text: 'Discover causes' },
+      { href: '/offers', text: 'Pledge board' },
+      { href: '/my-pledges', text: 'My pledges' },
+    ],
+  },
+  {
+    label: 'Proof',
+    links: [
+      { href: '/verify', text: 'Verify a pledge or campaign' },
+      { href: '/#how-it-works', text: 'How pledges work' },
+      { href: '/#privacy', text: 'What stays private' },
+    ],
+  },
+  {
+    label: 'Organise',
+    links: [
+      { href: '/create', text: 'Start a campaign' },
+      { href: '/dashboard', text: 'Dashboard' },
+      { href: '/sign-in', text: 'Sign in' },
+    ],
+  },
+];
+
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-line">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
-        <div className="max-w-sm">
-          <Logo />
-          <p className="mt-3 text-base text-ink-2">
-            Milestone escrow for verified causes, built on Midnight. Running on a test network. {TUSD_DISCLAIMER}
-          </p>
+    <footer className="mt-32 border-t border-line">
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr] lg:px-8">
+        <div className="max-w-xs">
+          <Logo height={28} />
+          <p className="mt-4 text-base font-medium text-accent-ink">Private giving. Public proof.</p>
+          <p className="mt-3 text-sm text-ink-3">Running on a test network. {TUSD_DISCLAIMER}</p>
         </div>
-        <nav aria-label="Product" className="flex flex-col gap-2 text-base">
-          <Link className="text-ink-2 hover:text-ink" href="/explore">Explore campaigns</Link>
-          <Link className="text-ink-2 hover:text-ink" href="/create">Start a campaign</Link>
-          <Link className="text-ink-2 hover:text-ink" href="/dashboard">Your receipts</Link>
-        </nav>
-        <nav aria-label="Trust" className="flex flex-col gap-2 text-base">
-          <Link className="text-ink-2 hover:text-ink" href="/#how-it-works">How escrow works</Link>
-          <Link className="text-ink-2 hover:text-ink" href="/#privacy">What stays private</Link>
-          <Link className="text-ink-2 hover:text-ink" href="/sign-in">Organizer sign in</Link>
-        </nav>
+        {COLS.map((c) => (
+          <nav key={c.label} aria-label={c.label} className="flex flex-col gap-3 text-sm">
+            <p className="label">{c.label}</p>
+            {c.links.map((l) => (
+              <Link key={l.href} className="w-fit font-medium text-ink-2 transition-colors duration-150 hover:text-accent-ink" href={l.href}>
+                {l.text}
+              </Link>
+            ))}
+          </nav>
+        ))}
       </div>
     </footer>
   );

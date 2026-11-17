@@ -20,14 +20,14 @@ function describe(e: ChainError, network?: string): { title: string; body?: Reac
   switch (e.code) {
     case 'WALLET_NOT_FOUND':
       return {
-        title: 'No Midnight wallet found.',
+        title: 'No compatible wallet found.',
         body: (
           <>
-            Install{' '}
-            <a className="font-medium text-accent-ink underline underline-offset-2" href="https://www.lace.io" target="_blank" rel="noreferrer">
-              Lace
-            </a>{' '}
-            with Midnight enabled, then reload this page.
+            Install the{' '}
+            <a className="font-semibold text-accent-ink underline underline-offset-2" href="https://www.lace.io" target="_blank" rel="noreferrer">
+              Lace wallet
+            </a>
+            , then reload this page.
           </>
         ),
       };
@@ -38,9 +38,9 @@ function describe(e: ChainError, network?: string): { title: string; body?: Reac
     case 'WRONG_NETWORK':
       return { title: 'Wrong network.', body: `Switch your wallet to ${net}, then retry.` };
     case 'INSUFFICIENT_FUNDS':
-      return { title: 'Not enough funds.', body: e.message || 'Add tUSD or DUST to this wallet, then retry.' };
+      return { title: 'Not enough funds.', body: e.message || 'Add tUSD to this wallet, then retry.' };
     case 'CONTRACT_REJECTED':
-      return { title: 'The escrow contract refused this.', body: e.message };
+      return { title: 'The contract refused this.', body: e.message };
     case 'MISSING_SECRET':
       return {
         title: 'The key for this action is not on this device.',
@@ -49,9 +49,9 @@ function describe(e: ChainError, network?: string): { title: string; body?: Reac
     case 'PROOF_SERVER_UNAVAILABLE':
       return { title: "Can't reach the proof server.", body: 'Check that your wallet can generate proofs, then retry.' };
     case 'INDEXER_UNAVAILABLE':
-      return { title: "Can't reach the Midnight indexer.", body: 'Retry in a moment.' };
+      return { title: "Can't read the chain right now.", body: 'Retry in a moment.' };
     case 'NOT_FOUND':
-      return { title: 'No escrow at this address.', body: e.message };
+      return { title: 'Nothing found at this address.', body: e.message };
     case 'TIMEOUT':
       return {
         title: 'The network took too long to confirm.',

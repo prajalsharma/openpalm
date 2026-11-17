@@ -25,8 +25,8 @@ export function ProfileControls({ profile }: { profile: Profile }) {
       <div className="flex flex-wrap gap-2">
         <label className="sr-only" htmlFor={`role-${profile.id}`}>Role for {profile.displayName}</label>
         <Select id={`role-${profile.id}`} className="h-9 w-36" value={profile.role} disabled={busy} onChange={(e) => void update({ role: e.target.value as UserRole })}>
-          <option value="contributor">Contributor</option>
-          <option value="organizer">Organizer</option>
+          <option value="contributor">Giver</option>
+          <option value="organizer">Organiser</option>
           <option value="reviewer">Reviewer</option>
           <option value="admin">Admin</option>
         </Select>

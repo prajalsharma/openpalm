@@ -1,58 +1,96 @@
-// Shared Open Graph artwork (rendered by next/og at the edge or on the server).
+// Shared Open Graph artwork (next/og, node runtime). Brand: Manrope, ivory, forest, deep forest.
+// The wordmark is the official outlined SVG (never retyped); fonts are bundled OFL files in public/fonts.
+/* eslint-disable @next/next/no-img-element -- next/og renders plain <img> only. */
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 
 export const OG_SIZE = { width: 1200, height: 630 };
-const C = { bg: '#faf9f6', ink: '#1d1f1a', ink2: '#4c4e48', accent: '#295c3d', on: '#fbfaf7', line: '#dfdeda' };
+const C = { bg: '#F7F6F0', deep: '#173D30', forest: '#245C46', ink: '#19231F', ink2: '#3D4D46', mint: '#DCE9DF', line: 'rgba(25,35,31,0.12)' };
+const SYMBOL = '<path d="M9.5 25.2A23 23 0 1 0 54.5 25.2"/><path d="M32 38V9M23.5 40 18.5 17M40.5 40l5-23"/>';
 
-function Mark({ size = 56 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32">
-      <rect width="32" height="32" rx="8" fill={C.accent} />
-      <circle cx="16" cy="12.5" r="4.25" fill={C.on} />
-      <path d="M7.5 17.5c2.2 4.4 5.2 6.5 8.5 6.5s6.3-2.1 8.5-6.5" fill="none" stroke={C.on} strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
+type Font = { name: string; data: ArrayBuffer; weight: 500 | 600; style: 'normal' };
+
+async function assets(): Promise<{ fonts: Font[]; logo: string | null }> {
+  const pub = join(process.cwd(), 'public');
+  const load = async (f: string) => {
+    try {
+      const b = await readFile(join(pub, 'fonts', f));
+      return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    } catch {
+      return null;
+    }
+  };
+  const [m500, m600] = await Promise.all([load('Manrope-Medium.ttf'), load('Manrope-SemiBold.ttf')]);
+  const fonts: Font[] = [];
+  if (m500) fonts.push({ name: 'Manrope', data: m500, weight: 500, style: 'normal' });
+  if (m600) fonts.push({ name: 'Manrope', data: m600, weight: 600, style: 'normal' });
+  let logo: string | null = null;
+  try {
+    // Strip only the embedded C2PA metadata block for the data URI; the file on disk is untouched.
+    const svg = (await readFile(join(pub, 'brand', 'openpalm-logo-light.svg'), 'utf8')).replace(/<metadata>[\s\S]*?<\/metadata>/, '');
+    logo = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  } catch {
+    logo = null;
+  }
+  return { fonts, logo };
+}
+
+function symbolUri(stroke: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 3 56 56"><g fill="none" stroke="${stroke}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${SYMBOL}</g></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+}
+
+function LogoRow({ logo, height }: { logo: string | null; height: number }) {
+  return logo ? (
+    <img src={logo} alt="OpenPalm" height={height} width={Math.round((height * 215.6) / 56)} />
+  ) : (
+    <img src={symbolUri(C.forest)} alt="OpenPalm" height={height} width={height} />
   );
 }
 
-export function brandOg(): ImageResponse {
+export async function brandOg(): Promise<ImageResponse> {
+  const { fonts, logo } = await assets();
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: C.bg, padding: 80, fontFamily: 'sans-serif' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-          <Mark />
-          <span style={{ fontSize: 40, fontWeight: 600, color: C.ink, letterSpacing: -1 }}>OpenPalm</span>
+      <div style={{ width: '100%', height: '100%', display: 'flex', background: C.bg, padding: '72px 80px', fontFamily: 'Manrope' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flex: 1 }}>
+          <LogoRow logo={logo} height={44} />
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: 84, fontWeight: 600, color: C.deep, lineHeight: 1.02, letterSpacing: -2.7 }}>Private giving.</span>
+            <span style={{ fontSize: 84, fontWeight: 600, color: C.deep, lineHeight: 1.02, letterSpacing: -2.7 }}>Public proof.</span>
+            <span style={{ marginTop: 28, fontSize: 28, fontWeight: 500, color: C.ink2, lineHeight: 1.35, maxWidth: 820 }}>
+              Back the causes you trust. Stay unnamed. Prove it happened.
+            </span>
+          </div>
+          <span style={{ fontSize: 22, fontWeight: 500, color: C.forest }}>Nothing moves until named reviewers attest and the target is met.</span>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <span style={{ fontSize: 76, fontWeight: 600, color: C.ink, lineHeight: 1.08, letterSpacing: -2, maxWidth: 960 }}>Private giving. Public proof.</span>
-          <span style={{ fontSize: 32, color: C.ink2, maxWidth: 900, lineHeight: 1.35 }}>Milestone escrow for verified medical, emergency, community and humanitarian campaigns.</span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', width: 230 }}>
+          <img src={symbolUri(C.forest)} alt="" width={210} height={210} />
         </div>
       </div>
     ),
-    OG_SIZE,
+    { ...OG_SIZE, fonts: fonts.length ? fonts : undefined },
   );
 }
 
-export function campaignOg(c: { title: string; category: string; organizerName: string; coverImageUrl: string | null }): ImageResponse {
+export async function campaignOg(c: { title: string; category: string; organizerName: string; coverImageUrl: string | null }): Promise<ImageResponse> {
+  const { fonts, logo } = await assets();
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', background: C.bg, fontFamily: 'sans-serif' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 64, width: c.coverImageUrl ? 640 : 1200 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <Mark size={44} />
-            <span style={{ fontSize: 30, fontWeight: 600, color: C.ink }}>OpenPalm</span>
+      <div style={{ width: '100%', height: '100%', display: 'flex', background: C.bg, fontFamily: 'Manrope' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '64px 72px', width: c.coverImageUrl ? 660 : 1200 }}>
+          <LogoRow logo={logo} height={36} />
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: 24, color: C.forest, fontWeight: 600 }}>{c.category}</span>
+            <span style={{ marginTop: 16, fontSize: c.title.length > 60 ? 50 : 60, fontWeight: 600, color: C.deep, lineHeight: 1.08, letterSpacing: -1.8 }}>{c.title}</span>
+            <span style={{ marginTop: 24, fontSize: 26, fontWeight: 500, color: C.ink2 }}>Organised by {c.organizerName}</span>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <span style={{ fontSize: 26, color: C.accent, fontWeight: 600 }}>{c.category}</span>
-            <span style={{ fontSize: c.title.length > 60 ? 48 : 58, fontWeight: 600, color: C.ink, lineHeight: 1.1, letterSpacing: -1.5 }}>{c.title}</span>
-            <span style={{ fontSize: 26, color: C.ink2 }}>Organized by {c.organizerName} · funds held in milestone escrow</span>
-          </div>
+          <span style={{ fontSize: 22, fontWeight: 500, color: C.forest }}>Pledges stay in the giver&apos;s wallet until this cause is verified and funded.</span>
         </div>
-        {c.coverImageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={c.coverImageUrl} alt="" width={560} height={630} style={{ objectFit: 'cover', width: 560, height: 630 }} />
-        ) : null}
+        {c.coverImageUrl ? <img src={c.coverImageUrl} alt="" width={540} height={630} style={{ objectFit: 'cover', width: 540, height: 630 }} /> : null}
       </div>
     ),
-    OG_SIZE,
+    { ...OG_SIZE, fonts: fonts.length ? fonts : undefined },
   );
 }

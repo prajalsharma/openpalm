@@ -176,4 +176,4 @@ export function validateStep(step: number, f: DraftForm): Errors {
   return e;
 }
 
-export const STEPS = ['Basics', 'Organizer', 'Target', 'Budget', 'Milestones', 'Evidence', 'Beneficiaries', 'Review'] as const;
+export const STEPS = ['Basics', 'Organiser', 'Target', 'Budget', 'Milestones', 'Evidence', 'Beneficiaries', 'Review'] as const;

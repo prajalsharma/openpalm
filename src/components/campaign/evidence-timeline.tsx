@@ -13,15 +13,18 @@ export function EvidenceTimeline({
   evidence,
   milestones,
   state,
+  chainRead = true,
 }: {
   evidence: EvidenceRecord[];
   milestones: Milestone[];
   state: CampaignOnChainState | null;
+  /** False when there is no contract read to compare against (registry campaigns): fall back to the recorded commit tx. */
+  chainRead?: boolean;
 }) {
   if (!evidence.length)
     return (
       <EmptyState title="No evidence yet">
-        The organizer posts receipts, invoices or reports here when a milestone is ready for review.
+        The organiser posts receipts, invoices or reports here when a milestone is ready for review.
       </EmptyState>
     );
   const sorted = [...evidence].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -34,7 +37,7 @@ export function EvidenceTimeline({
         const Icon = e.mimeType === 'application/pdf' ? FileText : ImageIcon;
         return (
           <li key={e.id} className="relative">
-            <span aria-hidden className="absolute -left-[1.85rem] top-1 flex size-3 items-center justify-center rounded-full border border-line-strong bg-bg" />
+            <span aria-hidden className="absolute -left-[1.85rem] top-1.5 flex size-3 items-center justify-center rounded-full border-2 border-accent bg-bg" />
             <p className="text-sm text-ink-2">
               <time dateTime={e.createdAt}>{formatDate(e.createdAt)}</time> · {title}
             </p>
@@ -49,10 +52,12 @@ export function EvidenceTimeline({
             <div className="mt-2">
               {e.submissionStatus === 'superseded' ? (
                 <Status tone="muted">Replaced by newer evidence</Status>
+              ) : !chainRead ? (
+                e.commitTxHash ? <Status tone="verified">Commit transaction recorded</Status> : <Status tone="pending">Not committed on chain yet</Status>
               ) : state === null ? (
                 <Status tone="muted">Checking the chain…</Status>
               ) : matches ? (
-                <Status tone="accent">Hash matches the chain</Status>
+                <Status tone="verified">Hash matches the chain</Status>
               ) : (
                 <Status tone="pending">Uploaded, not committed on chain</Status>
               )}

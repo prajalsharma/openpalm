@@ -13,7 +13,7 @@ import { CATEGORIES, categoryLabel } from '@/lib/ui/labels';
 
 export const metadata: Metadata = {
   title: 'Explore campaigns',
-  description: 'Find verified medical, emergency, community and humanitarian campaigns with milestone escrow.',
+  description: 'Find verified causes to pledge to. Your money stays in your wallet until the cause is verified and funded.',
   alternates: { canonical: '/explore' },
 };
 
@@ -44,7 +44,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <Container className="pt-10 sm:pt-14">
-      <h1 className="text-2xl font-semibold text-ink">{heading}</h1>
+      <h1 className="text-xl font-semibold sm:text-2xl">{heading}</h1>
       <p className="mt-2 text-md text-ink-2">
         {total === 0 ? 'No live campaigns match.' : `${total} live campaign${total === 1 ? '' : 's'}. Every one is reviewed before it goes live.`}
       </p>
@@ -73,7 +73,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             title={q || category ? 'Nothing matches that search' : 'No live campaigns yet'}
             action={q || category ? <ButtonLink href="/explore" variant="secondary">Clear filters</ButtonLink> : <ButtonLink href="/create">Start a campaign</ButtonLink>}
           >
-            {q || category ? 'Try a broader word, or browse all categories.' : 'Campaigns appear here once they pass review and their escrow is live.'}
+            {q || category ? 'Try a broader word, or browse all categories.' : 'Campaigns appear here once they pass review and three named reviewers sign off.'}
           </EmptyState>
         )}
       </div>

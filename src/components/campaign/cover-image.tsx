@@ -1,5 +1,5 @@
 import { cn } from '@/lib/ui/cn';
-import { LogoMark } from '@/components/site/logo';
+import { LogoSymbol } from '@/components/site/logo';
 
 /** Campaign cover. Reserves its aspect ratio so nothing shifts on load. */
 export function CoverImage({
@@ -17,7 +17,7 @@ export function CoverImage({
 }) {
   const aspect = { '3/2': 'aspect-[3/2]', '16/9': 'aspect-video', '4/3': 'aspect-[4/3]', '21/9': 'aspect-[21/9]' }[ratio];
   return (
-    <div className={cn('relative overflow-hidden rounded-lg bg-sunken', aspect, className)}>
+    <div className={cn('relative overflow-hidden rounded-lg bg-accent-soft', aspect, className)}>
       {src ? (
         // Covers are organizer-supplied URLs on arbitrary hosts, so a plain <img> is used.
         // eslint-disable-next-line @next/next/no-img-element
@@ -31,7 +31,7 @@ export function CoverImage({
         />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center" role="img" aria-label={`${alt} (no cover image)`}>
-          <LogoMark className="size-10 opacity-25 grayscale" />
+          <LogoSymbol size={40} className="opacity-60" />
         </div>
       )}
     </div>

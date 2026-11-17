@@ -10,12 +10,16 @@ import type { ConnectedAPI, InitialAPI } from '@midnight-ntwrk/dapp-connector-ap
 import { deployContract, submitCallTx } from '@midnight-ntwrk/midnight-js-contracts';
 import { setNetworkId } from '@midnight-ntwrk/midnight-js-network-id';
 import { encodeCoinPublicKey, encodeShieldedCoinInfo } from '@midnight-ntwrk/midnight-js-protocol/compact-runtime';
-import { createShieldedCoinInfo, rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/ledger';
+import { Transaction, createShieldedCoinInfo, rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/ledger';
 import type { FinalizedTxData, PublicDataProvider } from '@midnight-ntwrk/midnight-js-types';
 import { getMidnightConfig } from '@/lib/midnight/config';
 import {
   CompiledEscrow,
+  CompiledRegistry,
   CompiledToken,
+  REGISTRY_PRIVATE_STATE_ID_B,
+  REGISTRY_ZK_PATH,
+  createRegistryPrivateStateB,
   ESCROW_PRIVATE_STATE_ID,
   ESCROW_ZK_PATH,
   TOKEN_ZK_PATH,
@@ -53,6 +57,13 @@ import type {
   WalletSession,
 } from './types';
 import { LocalVault, fromStored, toStored } from './vault';
+import { OfferCodecError, decodeOffer, toDecodedOffer } from '@/lib/midnight/offers/codec';
+import type { CampaignTerms, DecodedOffer, OfferStatus, PledgeReceipt } from '@/types/offers';
+
+export type { OfferStatusView } from './types';
+import type { OfferStatusView } from './types';
+
+const OFFERS_API_BASE = (process.env.NEXT_PUBLIC_OFFERS_API_URL ?? '').replace(/\/$/, '');
 
 /** How long we wait for a submitted transaction to be finalized before reporting TIMEOUT. */
 const FINALIZE_TIMEOUT_MS = 15 * 60_000;
@@ -66,6 +77,8 @@ interface Connection {
   publicData: PublicDataProvider;
   escrow: AnyProviders;
   token: AnyProviders;
+  registry: AnyProviders;
+  registryPrivate: ReturnType<typeof memoryPrivateStateProvider<ReturnType<typeof createRegistryPrivateStateB>>>;
   escrowPrivate: ReturnType<typeof memoryPrivateStateProvider<CampaignPrivateState>>;
 }
 
@@ -151,9 +164,11 @@ export class OpenPalmChainAdapter implements ChainAdapter {
       const keys = await walletKeys(api, this.network);
       const publicData = browserPublicDataProvider(cfg.indexerUri, cfg.indexerWsUri);
       const escrowPrivate = memoryPrivateStateProvider<CampaignPrivateState>();
-      const [escrow, token] = await Promise.all([
+      const registryPrivate = memoryPrivateStateProvider<ReturnType<typeof createRegistryPrivateStateB>>();
+      const [escrow, token, registry] = await Promise.all([
         createBrowserProviders(api, keys, ESCROW_ZK_PATH, publicData, escrowPrivate, this.proofServerUrl),
         createBrowserProviders(api, keys, TOKEN_ZK_PATH, publicData, memoryPrivateStateProvider(), this.proofServerUrl),
+        createBrowserProviders(api, keys, REGISTRY_ZK_PATH, publicData, registryPrivate as never, this.proofServerUrl),
       ]);
       this.conn = {
         api,
@@ -163,6 +178,8 @@ export class OpenPalmChainAdapter implements ChainAdapter {
         publicData,
         escrow,
         token,
+        registry,
+        registryPrivate,
         escrowPrivate,
       };
       return this.refreshSession();
@@ -531,6 +548,177 @@ export class OpenPalmChainAdapter implements ChainAdapter {
 
   cancelCampaign(address: Hex, onStage?: OnStage): Promise<Result<TxRef>> {
     return this.escrowCall('cancelCampaign', address, [], onStage, (s) => this.requireRole(s, 'admin', (pk) => pk === s.adminKey));
+  }
+
+  // ───────── Offer File pledges ─────────
+  //
+  // A pledge is a proven, imbalanced transaction the WALLET builds and proves:
+  // makeIntent(give funding colour, want allocation colour to self,
+  // {intentId:'random', payFees:false}). The giver pays no DUST; the settler
+  // balances. The connector chooses which coin backs the offer (DApps cannot
+  // name a coin), so "same coin to three campaigns" is up to the wallet's coin
+  // selection: inputNullifiers in the receipt show what it picked.
+
+  async buildPledgeOffer(
+    args: { terms: CampaignTerms; giveAmount: bigint; wantAmount: bigint; campaignSlug?: string },
+    onStage?: OnStage,
+  ): Promise<Result<{ bech32: string; decoded: DecodedOffer; receipt: PledgeReceipt }>> {
+    const { terms, giveAmount, wantAmount } = args;
+    if (giveAmount <= 0n || wantAmount <= 0n) return fail('CONTRACT_REJECTED', 'A pledge must give and receive more than zero.');
+    if (giveAmount < terms.minPledge || giveAmount > terms.maxPledge) {
+      return fail('CONTRACT_REJECTED', 'That amount is outside this campaign’s pledge limits.');
+    }
+    if (giveAmount * terms.priceDenominator !== wantAmount * terms.priceNumerator) {
+      return fail('CONTRACT_REJECTED', 'Pledge does not match the campaign price.');
+    }
+    if (terms.network !== this.network) return fail('WRONG_NETWORK', `This campaign is on ${terms.network}.`);
+    const stage = (s: Parameters<OnStage>[0]) => {
+      try {
+        onStage?.(s);
+      } catch {
+        /* ignore UI errors */
+      }
+    };
+    try {
+      stage('building');
+      const c = this.requireConn();
+      const fundingColor = normalizeHex(terms.fundingColor);
+      const allocColor = normalizeHex(terms.allocation.color);
+      const balances = await c.api.getShieldedBalances();
+      if ((balances[fundingColor] ?? 0n) < giveAmount) throw failure('INSUFFICIENT_FUNDS', 'Not enough tUSD in your wallet for this pledge.');
+      stage('awaiting-signature');
+      const { tx } = await c.api.makeIntent(
+        [{ kind: 'shielded', type: fundingColor, value: giveAmount }],
+        [{ kind: 'shielded', type: allocColor, value: wantAmount, recipient: c.keys.shieldedAddress }],
+        { intentId: 'random', payFees: false },
+      );
+      stage('proving');
+      const decodedFull = decodeOffer(fromHex(tx), { network: this.network });
+      const decoded = toDecodedOffer(decodedFull);
+      // The offer must say exactly what we asked: one give, one want, nothing else.
+      const give = decoded.gives.find((l) => l.token === fundingColor);
+      const want = decoded.wants.find((l) => l.token === allocColor);
+      if (decoded.gives.length !== 1 || decoded.wants.length !== 1 || give?.amount !== giveAmount || want?.amount !== wantAmount) {
+        throw failure('UNKNOWN', 'The wallet built a different offer than requested; nothing was saved.');
+      }
+      const receipt: PledgeReceipt = {
+        offerId: decoded.offerId,
+        campaignId: normalizeHex(terms.campaignId),
+        campaignSlug: args.campaignSlug ?? '',
+        network: this.network,
+        give,
+        want,
+        inputNullifiers: decoded.inputs.map((i) => i.nullifier),
+        bech32: decoded.bech32,
+        createdAt: new Date().toISOString(),
+        publishedAt: null,
+      };
+      await this.vault.putPledge(receipt);
+      stage('finalized');
+      return ok({ bech32: decoded.bech32, decoded, receipt });
+    } catch (e) {
+      if (e instanceof OfferCodecError) return fail('UNKNOWN', 'The wallet returned an offer we could not read.', `${e.code}: ${e.message}`);
+      return { ok: false, error: e instanceof ChainFailure ? e.chainError : toChainError(e) };
+    }
+  }
+
+  /** POST /v1/offers. Publishing reveals nullifiers + legs (public by design), never who pledged. */
+  async publishOffer(bech32: string): Promise<Result<{ offerId: Hex; status: OfferStatus; statusReason: string | null }>> {
+    try {
+      const res = await fetch(`${OFFERS_API_BASE}/v1/offers`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ offer: bech32 }),
+      });
+      const body = (await res.json()) as { offerId?: Hex; status?: OfferStatus; statusReason?: string | null; error?: { message?: string } };
+      if (!res.ok || !body.offerId || !body.status) {
+        return fail('INDEXER_UNAVAILABLE', body.error?.message ?? 'The offer service did not accept this pledge.', `HTTP ${res.status}`);
+      }
+      const r = await this.vault.getPledge(body.offerId);
+      if (r && !r.publishedAt) await this.vault.putPledge({ ...r, publishedAt: new Date().toISOString() });
+      return ok({ offerId: body.offerId, status: body.status, statusReason: body.statusReason ?? null });
+    } catch (e) {
+      return fail('INDEXER_UNAVAILABLE', 'Could not reach the offer service.', String(e));
+    }
+  }
+
+  async listPledgeReceipts(): Promise<PledgeReceipt[]> {
+    return (await this.vault.listPledges())
+      .filter((r) => r.network === this.network)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /** GET /v1/offers/[offerId]: the service's derived status (LIVE / CONSUMED / SETTLED / EXPIRED …). */
+  async readOfferStatus(offerId: Hex): Promise<Result<OfferStatusView>> {
+    const id = normalizeHex(offerId);
+    if (!isHex(id, 32)) return fail('NOT_FOUND', 'That is not an offer id.');
+    try {
+      const res = await fetch(`${OFFERS_API_BASE}/v1/offers/${id}`, { cache: 'no-store' });
+      if (res.status === 404) return fail('NOT_FOUND', 'The offer service does not know this pledge.');
+      const body = (await res.json()) as { offerId?: Hex; status?: OfferStatus; statusReason?: string | null; campaignId?: Hex | null };
+      if (!res.ok || !body.status) return fail('INDEXER_UNAVAILABLE', 'Could not read the pledge status.', `HTTP ${res.status}`);
+      return ok({ offerId: id, status: body.status, statusReason: body.statusReason ?? null, campaignId: body.campaignId ?? null, raw: body });
+    } catch (e) {
+      return fail('INDEXER_UNAVAILABLE', 'Could not reach the offer service.', String(e));
+    }
+  }
+
+  /**
+   * Kill every offer backed by the coin with `nullifier` by spending it.
+   * The connector cannot spend a chosen coin, so we self-transfer the WHOLE
+   * balance of that pledge's funding colour, which spends every coin of it
+   * (the backing coin included). The giver pays DUST for this one transaction.
+   * Confirm with readOfferStatus → CONSUMED.
+   */
+  async cancelByRespend(nullifier: Hex, onStage?: OnStage): Promise<Result<{ txId: Hex; respentAmount: bigint; color: Hex }>> {
+    const n = normalizeHex(nullifier);
+    const receipt = (await this.vault.listPledges()).find((r) => r.inputNullifiers.includes(n));
+    if (!receipt) return fail('MISSING_SECRET', 'No pledge on this device uses that coin.');
+    return this.run(onStage, async (stage) => {
+      const c = this.requireConn();
+      const color = receipt.give.token;
+      const balance = (await c.api.getShieldedBalances())[color] ?? 0n;
+      if (balance <= 0n) throw failure('INSUFFICIENT_FUNDS', 'That coin is already spent.');
+      stage('awaiting-signature');
+      const { tx } = await c.api.makeTransfer(
+        [{ kind: 'shielded', type: color, value: balance, recipient: c.keys.shieldedAddress }],
+        { payFees: true },
+      );
+      const bytes = fromHex(tx);
+      const [txId] = Transaction.deserialize('signature', 'proof', 'binding', bytes).identifiers();
+      stage('submitting');
+      await c.api.submitTransaction(tx);
+      stage('confirming');
+      return { txId: normalizeHex(txId ?? ''), respentAmount: balance, color };
+    });
+  }
+
+  /**
+   * Registry `cancel`: return `alloc` allocation tokens and receive the matching
+   * tUSD from the campaign vault, while the campaign is not locked. The wallet
+   * supplies the allocation input and pays DUST.
+   */
+  async cancelAllocation(args: { terms: CampaignTerms; alloc: bigint }, onStage?: OnStage): Promise<Result<TxRef>> {
+    const { terms, alloc } = args;
+    if (alloc <= 0n) return Promise.resolve(fail('CONTRACT_REJECTED', 'Nothing to return'));
+    if ((alloc * terms.priceNumerator) % terms.priceDenominator !== 0n) {
+      return fail('CONTRACT_REJECTED', 'Refund does not equal price times allocation');
+    }
+    const pay = (alloc * terms.priceNumerator) / terms.priceDenominator;
+    const addr = normalizeHex(terms.registryAddress);
+    return this.run(onStage, async (stage) => {
+      const c = this.requireConn();
+      c.registryPrivate.setContractAddress(addr);
+      await c.registryPrivate.set(REGISTRY_PRIVATE_STATE_ID_B, createRegistryPrivateStateB());
+      const out = await submitCallTx(withStages(c.registry, stage), {
+        compiledContract: CompiledRegistry,
+        contractAddress: addr,
+        privateStateId: REGISTRY_PRIVATE_STATE_ID_B,
+        circuitId: 'cancel',
+        args: [fromHex(normalizeHex(terms.campaignId)), alloc, pay, encodeCoinPublicKey(c.keys.coinPublicKey)],
+      } as never);
+      return this.txRef((out as { public: FinalizedTxData }).public, 'cancel', addr);
+    });
   }
 }
 

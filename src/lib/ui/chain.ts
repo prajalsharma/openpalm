@@ -21,7 +21,7 @@ export function loadChainAdapter(): Promise<ChainAdapter> {
 export function adapterLoadError(e: unknown): ChainError {
   return {
     code: 'UNKNOWN',
-    message: "The Midnight connector didn't load. Reload the page and retry.",
+    message: "The wallet connector didn't load. Reload the page and retry.",
     detail: e instanceof Error ? e.message : String(e),
   };
 }

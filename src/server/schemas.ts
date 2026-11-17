@@ -198,3 +198,70 @@ export function slugify(title: string): string {
     .replace(/-+$/g, '');
   return base.length >= 3 ? base : `campaign${base ? `-${base}` : ''}`;
 }
+
+// ───────── OpenPalm 2.0: offers, terms, settlement, relay ─────────
+
+const OFFER_STATUS_VALUES = [
+  'RECEIVED', 'DECODING', 'VERIFYING', 'ROOT_PENDING', 'LIVE', 'SETTLEMENT_PENDING',
+  'SETTLED', 'CONSUMED', 'EXPIRED', 'INVALID', 'REJECTED',
+] as const;
+export const offerStatusSchema = z.enum(OFFER_STATUS_VALUES);
+
+/** POST /v1/offers. Only the canonical offer string; any maker metadata is refused (strict). */
+export const submitOfferSchema = z
+  .object({ offer: z.string().trim().min(16).max(140_000) })
+  .strict();
+
+export const offerListQuerySchema = z.object({
+  campaignId: uuid.optional(),
+  status: offerStatusSchema.optional(),
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const offerIdParam = hex32;
+
+/** Campaign param that accepts the row uuid or the 32-byte chain campaign id. */
+export const campaignRef = z.union([uuid, hex32]);
+
+const u64 = baseUnits.refine((s) => (toBigOrNull(s) ?? 0n) < 1n << 64n, 'must fit in 64 bits');
+
+/** PATCH /api/campaigns/[id]/terms. Price = priceNum/priceDen funding base units per allocation unit. */
+export const pledgeTermsSchema = z
+  .object({
+    priceNum: u64.refine((s) => s !== '0', 'must be greater than zero'),
+    priceDen: u64.refine((s) => s !== '0', 'must be greater than zero'),
+    minPledge: positiveBaseUnits,
+    maxPledge: positiveBaseUnits.optional(),
+    selfServeThreshold: baseUnits.default('0'),
+    targetFunding: positiveBaseUnits.optional(),
+    allocationSymbol: z.string().trim().regex(/^[A-Z0-9-]{2,16}$/, 'use 2–16 capital letters, digits or dashes').optional(),
+  })
+  .strict()
+  .superRefine((t, ctx) => {
+    const min = toBigOrNull(t.minPledge);
+    const max = t.maxPledge ? toBigOrNull(t.maxPledge) : null;
+    if (min !== null && max !== null && min > max) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['maxPledge'], message: 'must be at least minPledge' });
+  });
+
+/** POST /api/campaigns/[id]/registration — admin reports the registerCampaign tx. */
+export const registrationSchema = z.object({ registryAddress: hex32, txHash: hex32 }).strict();
+
+/** POST /api/campaigns/[id]/settle. */
+export const settleRequestSchema = z
+  .object({
+    offerIds: z.array(hex32).max(500).optional(),
+    maxOffersPerTx: z.number().int().min(1).max(18).default(8),
+    /** false = plan + persist only (execute later). */
+    execute: z.boolean().default(true),
+  })
+  .strict();
+
+/** POST /api/relay/attest — an already-proven, already-signed transaction (hex or base64 of the serialized bytes). */
+export const relayAttestSchema = z
+  .object({
+    campaignId: hex32,
+    tx: z.string().trim().min(64).max(1_500_000),
+    encoding: z.enum(['hex', 'base64']).default('hex'),
+  })
+  .strict();

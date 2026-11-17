@@ -48,7 +48,7 @@ export function TrustCenter({
     <div className="space-y-14">
       <section aria-labelledby="summary">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="summary" className="text-lg font-semibold text-ink">Escrow balance</h2>
+          <h2 id="summary" className="text-lg font-semibold">Contract balance</h2>
           <div className="flex items-center gap-3 text-sm text-ink-2">
             <span>
               {NETWORK_LABEL[state.network] ?? state.network}
@@ -65,7 +65,7 @@ export function TrustCenter({
           <Stat label="Status"><Status tone={s.tone}>{s.label}</Status></Stat>
           <Stat label="Target" value={state.fundingTarget} />
           <Stat label="Raised" value={state.totalRaised} />
-          <Stat label="Held in escrow" value={held} />
+          <Stat label="Held by contract" value={held} />
           <Stat label="Released" value={state.releasedTotal} />
           <Stat label="Refunded" value={state.refundedTotal} />
         </dl>
@@ -79,8 +79,8 @@ export function TrustCenter({
       </section>
 
       <section aria-labelledby="config">
-        <h2 id="config" className="text-lg font-semibold text-ink">Configuration fixed at deployment</h2>
-        <p className="mt-1 max-w-prose text-base text-ink-2">These values cannot change after the escrow is deployed.</p>
+        <h2 id="config" className="text-lg font-semibold">Configuration fixed at deployment</h2>
+        <p className="mt-1 max-w-prose text-base text-ink-2">These values cannot change after the contract is deployed.</p>
         <dl className="mt-5 divide-y divide-line border-y border-line text-base">
           <Row label="Contract address"><Hash value={state.address} full label="contract address" /></Row>
           <Row label="Campaign ID"><Hash value={state.campaignId} label="campaign ID" /></Row>
@@ -95,7 +95,7 @@ export function TrustCenter({
             <span className="tabular-nums text-ink">{state.reviewDeadline > 0 ? formatDateTime(state.reviewDeadline * 1000) : 'Not set'}</span>
           </Row>
           <Row label="Token"><Hash value={state.tokenColor} label="token colour" /></Row>
-          <Row label="Organizer key"><Hash value={state.organizerKey} label="organizer key" /></Row>
+          <Row label="Organiser key"><Hash value={state.organizerKey} label="organizer key" /></Row>
           <Row label="Platform admin key"><Hash value={state.adminKey} label="admin key" /></Row>
           {state.reviewerKeys.map((k, i) => (
             <Row key={i} label={`Reviewer seat ${i + 1}${reviewerName(i) ? ` (${reviewerName(i)})` : ''}`}>
@@ -107,7 +107,7 @@ export function TrustCenter({
       </section>
 
       <section aria-labelledby="ms">
-        <h2 id="ms" className="text-lg font-semibold text-ink">Milestones</h2>
+        <h2 id="ms" className="text-lg font-semibold">Milestones</h2>
         <div className="-mx-4 mt-5 overflow-x-auto sm:mx-0">
           <table className="w-full min-w-[46rem] text-left text-base">
             <thead>
@@ -154,7 +154,7 @@ export function TrustCenter({
       </section>
 
       <section aria-labelledby="votes">
-        <h2 id="votes" className="text-lg font-semibold text-ink">Reviewer votes</h2>
+        <h2 id="votes" className="text-lg font-semibold">Reviewer votes</h2>
         <p className="mt-1 text-base text-ink-2">Each seat can vote once per evidence round.</p>
         <div className="mt-5">
           {state.votes.length ? (
@@ -188,32 +188,32 @@ export function TrustCenter({
               </table>
             </div>
           ) : (
-            <EmptyState title="No votes yet">Votes appear once the organizer commits evidence for a milestone.</EmptyState>
+            <EmptyState title="No votes yet">Votes appear once the organiser commits evidence for a milestone.</EmptyState>
           )}
         </div>
       </section>
 
       <section aria-labelledby="coins">
-        <h2 id="coins" className="text-lg font-semibold text-ink">Coins in escrow</h2>
-        <p className="mt-1 max-w-prose text-base text-ink-2">Every contribution is held as its own coin. Its value is public; no owner is recorded.</p>
+        <h2 id="coins" className="text-lg font-semibold">Coins held by the contract</h2>
+        <p className="mt-1 max-w-prose text-base text-ink-2">Every gift is held as its own coin. Its value is public; no owner is recorded.</p>
         <div className="mt-5">
           {state.pot.length ? (
             <CoinTable rows={state.pot.map((c) => ({ nonce: c.nonce, value: c.value, milestone: c.milestone }))} />
           ) : (
-            <EmptyState title="The escrow holds no coins">Either nothing has been contributed yet, or everything has been released or refunded.</EmptyState>
+            <EmptyState title="The contract holds no coins">Either nothing has been given yet, or everything has been released or refunded.</EmptyState>
           )}
         </div>
       </section>
 
       <section aria-labelledby="spent">
-        <h2 id="spent" className="text-lg font-semibold text-ink">Payouts and refunds</h2>
+        <h2 id="spent" className="text-lg font-semibold">Payouts and refunds</h2>
         <div className="mt-5">
           {state.spent.length ? (
             <ul className="divide-y divide-line border-y border-line">
               {state.spent.map((c) => (
                 <li key={c.nonce} className="flex items-center justify-between gap-4 py-2.5">
                   <Hash value={c.nonce} label="coin nonce" />
-                  <Status tone={c.outcome === 'released' ? 'accent' : 'neutral'}>{c.outcome === 'released' ? 'Paid to beneficiary' : 'Refunded to contributor'}</Status>
+                  <Status tone={c.outcome === 'released' ? 'accent' : 'neutral'}>{c.outcome === 'released' ? 'Paid to beneficiary' : 'Refunded to giver'}</Status>
                 </li>
               ))}
             </ul>

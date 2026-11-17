@@ -9,12 +9,24 @@ export class FakeSupabase {
   uniques: Record<string, string[][]> = {
     transactions: [['tx_hash', 'circuit_name']],
     audit_events: [['campaign_id', 'event_type', 'tx_hash']],
+    offers: [['offer_id']],
+    offer_inputs: [['offer_id', 'nullifier']],
+    spent_nullifiers: [['nullifier']],
+    known_roots: [['root_hex']],
+    offer_indexer_cursors: [['name']],
+    settlements: [['offer_id']],
+    settlement_batches: [['campaign_id', 'batch_number']],
+    relay_submissions: [['payload_sha256']],
   };
   /** Column defaults the real schema would apply on insert. */
   defaults: Record<string, Row> = {
     evidence: { submission_status: 'uploaded', commit_tx_hash: null },
     transactions: { confirmation_status: 'pending', source: 'client', block_height: null, milestone_position: null },
+    settlement_batches: { status: 'PLANNED', tx_hash: null, block_height: null, error: null, updated_at: '2026-11-17T00:00:00Z' },
+    relay_submissions: { status: 'accepted', tx_hash: null, error: null },
   };
+  /** Tables whose primary key is not `id` (no synthetic id is added). */
+  noId = new Set(['offers', 'offer_inputs', 'spent_nullifiers', 'known_roots', 'offer_indexer_cursors']);
   private seq = 0;
 
   table(name: string): Row[] {
@@ -82,10 +94,32 @@ class Builder {
     this.filters.push((r) => vs.includes(r[col]));
     return this;
   }
-  order() {
+  lt(col: string, v: unknown) {
+    this.filters.push((r) => String(r[col]) < String(v));
     return this;
   }
-  limit() {
+  gte(col: string, v: unknown) {
+    this.filters.push((r) => String(r[col]) >= String(v));
+    return this;
+  }
+  not(col: string, op: string, v: unknown) {
+    if (op !== 'is') throw new Error(`fake: unsupported not(${op})`);
+    this.filters.push((r) => (r[col] ?? null) !== v);
+    return this;
+  }
+  /** PostgREST or() with col.op.val terms and nested and(...). Supports eq/lt/gt. */
+  or(expr: string) {
+    this.filters.push(parseOr(expr));
+    return this;
+  }
+  private sorts: { col: string; asc: boolean }[] = [];
+  order(col?: string, o: { ascending?: boolean } = {}) {
+    if (col) this.sorts.push({ col, asc: o.ascending !== false });
+    return this;
+  }
+  private max: number | null = null;
+  limit(n?: number) {
+    if (typeof n === 'number') this.max = n;
     return this;
   }
   maybeSingle() {
@@ -120,11 +154,21 @@ class Builder {
     switch (this.op) {
       case 'select':
         out = this.matches();
+        if (this.sorts.length) {
+          out = [...out].sort((a, b) => {
+            for (const { col, asc } of this.sorts) {
+              const x = String(a[col] ?? ''), y = String(b[col] ?? '');
+              if (x !== y) return (x < y ? -1 : 1) * (asc ? 1 : -1);
+            }
+            return 0;
+          });
+        }
+        if (this.max !== null) out = out.slice(0, this.max);
         break;
       case 'insert':
         for (const p of this.payload) {
           if (this.conflictKey(p)) return { data: null, error: { message: 'duplicate key', code: '23505' } };
-          const row = { id: this.db.nextId(), created_at: new Date().toISOString(), ...this.db.defaults[this.name], ...p };
+          const row = { ...(this.db.noId.has(this.name) ? {} : { id: this.db.nextId() }), created_at: new Date().toISOString(), ...this.db.defaults[this.name], ...p };
           t.push(row);
           out.push(row);
         }
@@ -136,7 +180,7 @@ class Builder {
             if (!this.opts.ignoreDuplicates) Object.assign(existing, p);
             continue;
           }
-          const row = { id: this.db.nextId(), created_at: new Date().toISOString(), ...this.db.defaults[this.name], ...p };
+          const row = { ...(this.db.noId.has(this.name) ? {} : { id: this.db.nextId() }), created_at: new Date().toISOString(), ...this.db.defaults[this.name], ...p };
           t.push(row);
           out.push(row);
         }
@@ -157,4 +201,47 @@ class Builder {
     }
     return { data: this.op === 'select' || this.returning ? out : null, error: null };
   }
+}
+
+function splitTop(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of s) {
+    if (ch === ',' && depth === 0) {
+      out.push(cur);
+      cur = '';
+      continue;
+    }
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    cur += ch;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+function term(t: string): Filter {
+  const m = /^and\((.*)\)$/.exec(t);
+  if (m) {
+    const parts = splitTop(m[1]!).map(term);
+    return (r) => parts.every((f) => f(r));
+  }
+  const [col, op, ...rest] = t.split('.');
+  const v = rest.join('.');
+  switch (op) {
+    case 'eq':
+      return (r) => String(r[col!]) === v;
+    case 'lt':
+      return (r) => String(r[col!]) < v;
+    case 'gt':
+      return (r) => String(r[col!]) > v;
+    default:
+      throw new Error(`fake: unsupported or() op ${op}`);
+  }
+}
+
+function parseOr(expr: string): Filter {
+  const parts = splitTop(expr).map(term);
+  return (r) => parts.some((f) => f(r));
 }

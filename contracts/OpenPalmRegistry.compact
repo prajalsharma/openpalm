@@ -1,0 +1,582 @@
+// OpenPalm — OpenPalmRegistry (Offer File architecture, OpenPalm 2.0)
+//
+// ONE shared contract for every campaign. It never holds pledges: a pledge is a
+// proven, imbalanced Zswap offer that stays in the contributor's wallet until a
+// settler merges it with a `settle` call. What the registry does hold:
+//
+//  - the immutable TERMS of each campaign (keyed by campaign id),
+//  - the ISSUANCE of each campaign's allocation token: colour =
+//    tokenType(campaignDomain(id), kernel.self()), minted on demand by `settle`,
+//  - a per-campaign VAULT of the funding token (tUSD) received by `settle`,
+//    refunded by `cancel` while the campaign is open and paid out by
+//    `withdraw` once it locks at target,
+//  - ATTESTATIONS (evidence hashes + 2-of-3 reviewer votes) ported from
+//    CampaignEscrow. They are accountability signals, NOT custody: nothing in
+//    this contract is released per milestone.
+//
+// Pattern references: effectstream/zswap-presale preorder.compact (exchange /
+// cancel / withdraw with kernel.mintShielded + receiveShielded + vault merge),
+// our own CampaignEscrow.compact (role keys, evidence, 2-of-3 votes).
+//
+// ───────────────────────────── Privacy model ─────────────────────────────
+// PRIVATE
+//  - Who pledged. `settle` sees only totals; the pledgers' inputs/outputs are
+//    merged into the same transaction by the settler and are ordinary Zswap
+//    parts (nullifiers and commitments are public, owners are not).
+//  - Every role secret. Only persistentHash(role, id, secret) is stored; the
+//    same secret used in two campaigns yields unrelated keys.
+// PUBLIC (by design)
+//  - Every campaign's terms, running totals (sold / received), status, the
+//    vault coin (the contract must know the whole coin to spend it), evidence
+//    hashes, each reviewer SLOT's vote, and which circuit ran when.
+// NOT PROVEN HERE
+//  - Zswap balancing (the minted allocation being consumed by the pledgers'
+//    self-addressed outputs; the pay coin being funded by their inputs) is
+//    enforced by the ledger on the MERGED transaction, not by this contract.
+
+pragma language_version 0.23;
+import CompactStandardLibrary;
+
+export enum CampaignStatus {
+    OPEN,      // settle / cancel allowed
+    LOCKED,    // received == targetFunding: no settle, no cancel; organizer withdraws
+    EXPIRED    // deadline passed before lock: no settle; cancel (refund) stays open
+}
+
+export enum AttestStatus {
+    NONE,      // nothing submitted yet
+    PENDING,   // evidence submitted, awaiting 2-of-3
+    APPROVED,
+    REJECTED
+}
+
+// One reviewer's decision on one round of one subject of one campaign.
+// subject: 0..2 = milestone, 3 = publication.
+export struct Vote {
+    subject: Uint<8>;
+    round: Uint<32>;
+    slot: Uint<8>;
+    approve: Boolean;
+}
+
+// ───────────── Registry-wide, immutable ─────────────
+// Public salt the platform admin key is bound to (so one admin secret gives a
+// different key per registry deployment).
+export sealed ledger registrySalt: Bytes<32>;
+export sealed ledger platformAdmin: Bytes<32>;
+
+// ───────────── Registry-wide, mutable ─────────────
+export ledger campaignCount: Counter;
+// Monotonic source for fresh contract-coin nonces (never decreases).
+export ledger nonceSeq: Uint<64>;
+
+// ───────────── Per-campaign immutable terms (written once by registerCampaign) ─────────────
+export ledger registered: Set<Bytes<32>>;
+export ledger metadataCommitment: Map<Bytes<32>, Bytes<32>>;
+export ledger fundingColor: Map<Bytes<32>, Bytes<32>>;
+// price = priceNum / priceDen funding base units per 1 allocation unit.
+export ledger priceNum: Map<Bytes<32>, Uint<64>>;
+export ledger priceDen: Map<Bytes<32>, Uint<64>>;
+export ledger targetFunding: Map<Bytes<32>, Uint<128>>;
+export ledger maxAllocation: Map<Bytes<32>, Uint<64>>;
+// Per-pledge bounds in funding units. Recorded as terms for the settlement
+// engine and the UI; `settle` only sees batch totals so it cannot enforce them.
+export ledger minPledge: Map<Bytes<32>, Uint<128>>;
+export ledger maxPledge: Map<Bytes<32>, Uint<128>>;
+// Below this many funding units received, only the organizer or the platform
+// admin may settle; at/after it anyone may.
+export ledger selfServeThreshold: Map<Bytes<32>, Uint<128>>;
+export ledger deadline: Map<Bytes<32>, Uint<64>>;            // unix seconds, block time
+export ledger organizerKey: Map<Bytes<32>, Bytes<32>>;
+export ledger campaignAdminKey: Map<Bytes<32>, Bytes<32>>;
+export ledger reviewerKeys: Map<Bytes<32>, Vector<3, Bytes<32>>>;
+// When true, `settle` requires the publication attestation to be APPROVED.
+export ledger requirePublicationApproval: Map<Bytes<32>, Boolean>;
+// Platform settlement fee in basis points (≤ 500 = 5%), fixed at registration.
+// It accrues on everything the campaign receives and is ROUTED at `withdraw`:
+// the vault stays refundable in full (`cancel`) until the campaign locks, then
+// the organizer gets received − fee and the fee goes to the platform fee vault.
+export ledger feeBps: Map<Bytes<32>, Uint<16>>;
+
+// ───────────── Per-campaign mutable state ─────────────
+export ledger status: Map<Bytes<32>, CampaignStatus>;
+export ledger suspended: Set<Bytes<32>>;      // admin brake: blocks settle + withdraw, keeps cancel
+export ledger sold: Map<Bytes<32>, Uint<64>>;         // allocation units issued, net of cancels
+export ledger received: Map<Bytes<32>, Uint<128>>;    // funding units banked, net of refunds (== vault value)
+export ledger settleCount: Map<Bytes<32>, Uint<64>>;
+export ledger cancelCount: Map<Bytes<32>, Uint<64>>;
+// The banked funding coin of each campaign. Absent until the first settle, and
+// again after a refund/withdraw drains it.
+export ledger vault: Map<Bytes<32>, QualifiedShieldedCoinInfo>;
+// Platform fee vault, one coin per funding colour, filled by `withdraw`.
+export ledger feeVault: Map<Bytes<32>, QualifiedShieldedCoinInfo>;
+// Σ fees routed per funding colour (monotonic, net of fee withdrawals).
+export ledger feesCollected: Map<Bytes<32>, Uint<128>>;
+// Fee routed out of each campaign at withdraw (0 until then).
+export ledger feeTaken: Map<Bytes<32>, Uint<128>>;
+// Net amount paid to the organizer at withdraw (0 until then). `received`
+// is NOT reduced by withdraw: it stays the settled total (chain truth).
+export ledger withdrawn: Map<Bytes<32>, Uint<128>>;
+
+// ───────────── Attestations, keyed by subjectKey(id, subject) ─────────────
+export ledger evidenceHash: Map<Bytes<32>, Bytes<32>>;
+export ledger evidenceRound: Map<Bytes<32>, Uint<32>>;
+export ledger attestStatus: Map<Bytes<32>, AttestStatus>;
+export ledger approvalCount: Map<Bytes<32>, Uint<8>>;
+export ledger rejectionCount: Map<Bytes<32>, Uint<8>>;
+// Keyed by voteKey(id, subject, round, slot): one vote per reviewer per round.
+export ledger votes: Map<Bytes<32>, Vote>;
+
+// ───────────── Witnesses (private state, never on chain) ─────────────
+witness organizerSecretKey(): Bytes<32>;
+witness adminSecretKey(): Bytes<32>;
+witness reviewerSecretKey(): Bytes<32>;
+
+// ───────────── Pure helpers (also used off chain via pureCircuits) ─────────────
+
+// Same derivation as CampaignEscrow.roleKey. role = pad(32, "openpalm:<role>").
+export pure circuit roleKey(role: Bytes<32>, id: Bytes<32>, sk: Bytes<32>): Bytes<32> {
+    return persistentHash<Vector<3, Bytes<32>>>([role, id, sk]);
+}
+
+// Domain separator of a campaign's allocation token. Off chain:
+// rawTokenType(campaignDomain(id), registryAddress) gives the colour.
+export pure circuit campaignDomain(id: Bytes<32>): Bytes<32> {
+    return persistentHash<Vector<2, Bytes<32>>>([pad(32, "openpalm:alloc"), id]);
+}
+
+export pure circuit subjectKey(id: Bytes<32>, subject: Uint<8>): Bytes<32> {
+    return persistentHash<Vector<3, Bytes<32>>>([pad(32, "openpalm:subject"), id, subject as Bytes<32>]);
+}
+
+export pure circuit voteKey(id: Bytes<32>, subject: Uint<8>, round: Uint<32>, slot: Uint<8>): Bytes<32> {
+    return persistentHash<Vector<5, Bytes<32>>>([
+        pad(32, "openpalm:vote"),
+        id,
+        subject as Bytes<32>,
+        round as Bytes<32>,
+        slot as Bytes<32>
+    ]);
+}
+
+export pure circuit publicationSubject(): Uint<8> {
+    return 3;
+}
+
+constructor(salt: Bytes<32>) {
+    const zero = default<Bytes<32>>;
+    // The zero secret is what an unset witness returns; a key derived from it
+    // is one anybody can reproduce.
+    assert(adminSecretKey() != zero, "The platform admin secret must not be empty");
+    registrySalt = disclose(salt);
+    // Disclosing the hash is safe: it is the public commitment that gates admin calls.
+    platformAdmin = disclose(roleKey(pad(32, "openpalm:admin"), salt, adminSecretKey()));
+    nonceSeq = 0;
+}
+
+// ───────────── Internal checks ─────────────
+
+circuit assertRegistered(id: Bytes<32>): [] {
+    assert(registered.member(id), "No such campaign");
+}
+
+// The booleans below are disclosed on purpose: whether a call carried a
+// matching role secret is exactly what the (public) success of the gated
+// circuit reveals anyway. The secrets themselves never leave the witness.
+circuit isPlatformAdmin(): Boolean {
+    return disclose(roleKey(pad(32, "openpalm:admin"), registrySalt, adminSecretKey()) == platformAdmin);
+}
+
+// Platform admin, or the campaign's own admin key.
+circuit isAdminOf(id: Bytes<32>): Boolean {
+    const sk = adminSecretKey();
+    const campaignKey = campaignAdminKey.lookup(id);
+    const platform = disclose(roleKey(pad(32, "openpalm:admin"), registrySalt, sk) == platformAdmin);
+    const campaign = disclose(roleKey(pad(32, "openpalm:admin"), id, sk) == campaignKey);
+    return platform || campaign;
+}
+
+circuit isOrganizerOf(id: Bytes<32>): Boolean {
+    return disclose(roleKey(pad(32, "openpalm:organizer"), id, organizerSecretKey()) == organizerKey.lookup(id));
+}
+
+circuit assertOrganizer(id: Bytes<32>): [] {
+    assert(isOrganizerOf(id), "Only the campaign organizer can do this");
+}
+
+circuit assertAdmin(id: Bytes<32>): [] {
+    assert(isAdminOf(id), "Only an administrator can do this");
+}
+
+// Returns the caller's reviewer slot (0, 1 or 2) for this campaign, or fails.
+circuit reviewerSlot(id: Bytes<32>): Uint<8> {
+    // The matched slot is public by design (votes record it), so disclosing the
+    // derived key is fine: on success it equals a value already on the ledger.
+    const k = disclose(roleKey(pad(32, "openpalm:reviewer"), id, reviewerSecretKey()));
+    const keys = reviewerKeys.lookup(id);
+    const slot = k == keys[0] ? 0 as Uint<8>
+               : (k == keys[1] ? 1 as Uint<8>
+               : (k == keys[2] ? 2 as Uint<8> : 3 as Uint<8>));
+    assert(slot < 3, "Not an authorized reviewer for this campaign");
+    return disclose(slot);
+}
+
+circuit allocationColor(id: Bytes<32>): Bytes<32> {
+    return tokenType(campaignDomain(id), kernel.self());
+}
+
+// price · alloc == pay, i.e. priceNum · alloc == pay · priceDen. Field math
+// avoids the conservative Uint<128> overflow check (presale pattern).
+circuit priceMatches(id: Bytes<32>, alloc: Uint<64>, pay: Uint<128>): Boolean {
+    return (priceNum.lookup(id) as Field) * (alloc as Field)
+        == (pay as Field) * (priceDen.lookup(id) as Field);
+}
+
+circuit selfOwner(): Either<ZswapCoinPublicKey, ContractAddress> {
+    return right<ZswapCoinPublicKey, ContractAddress>(kernel.self());
+}
+
+// Opens a new attestation round for (id, subject) with `hash` as its evidence.
+circuit openRound(id: Bytes<32>, subject: Uint<8>, hash: Bytes<32>): [] {
+    const k = subjectKey(id, subject);
+    evidenceHash.insert(k, hash);
+    evidenceRound.insert(k, (evidenceRound.lookup(k) + 1) as Uint<32>);
+    approvalCount.insert(k, 0);
+    rejectionCount.insert(k, 0);
+    attestStatus.insert(k, AttestStatus.PENDING);
+}
+
+// ───────────── 1. Registration (platform admin) ─────────────
+
+export circuit registerCampaign(
+    id: Bytes<32>,
+    metaCommitment: Bytes<32>,
+    fundingTokenColor: Bytes<32>,
+    pNum: Uint<64>,
+    pDen: Uint<64>,
+    target: Uint<128>,
+    maxAlloc: Uint<64>,
+    minPledgeUnits: Uint<128>,
+    maxPledgeUnits: Uint<128>,
+    selfServe: Uint<128>,
+    deadlineSecs: Uint<64>,
+    orgKey: Bytes<32>,
+    adminKey: Bytes<32>,
+    revKeys: Vector<3, Bytes<32>>,
+    requirePublication: Boolean,
+    fee: Uint<16>
+): [] {
+    assert(isPlatformAdmin(), "Only the platform administrator can register a campaign");
+    assert(disclose(fee) <= 500, "The settlement fee cannot exceed 500 basis points");
+    const cid = disclose(id);
+    assert(!registered.member(cid), "A campaign with that id already exists");
+    assert(disclose(pNum) > 0 && disclose(pDen) > 0, "The price must be positive");
+    assert(disclose(target) > 0, "The funding target must be positive");
+    assert(disclose(maxAlloc) > 0, "The maximum allocation must be positive");
+    // The cap must be able to reach the target, or the campaign could never lock.
+    assert(disclose(maxAlloc) * disclose(pNum) >= disclose(target) * disclose(pDen),
+           "maxAllocation at the price cannot reach the target");
+    assert(disclose(minPledgeUnits) <= disclose(maxPledgeUnits), "minPledge exceeds maxPledge");
+    assert(blockTimeLt(disclose(deadlineSecs)), "The deadline must be in the future");
+    assert(revKeys[0] != revKeys[1] && revKeys[0] != revKeys[2] && revKeys[1] != revKeys[2],
+           "Reviewers must be three distinct identities");
+    const zero = default<Bytes<32>>;
+    assert(orgKey != roleKey(pad(32, "openpalm:organizer"), cid, zero)
+           && adminKey != roleKey(pad(32, "openpalm:admin"), cid, zero),
+           "A role key was derived from an empty secret");
+    for (const i of [0, 1, 2]) {
+        assert(revKeys[i] != roleKey(pad(32, "openpalm:reviewer"), cid, zero),
+               "A role key was derived from an empty secret");
+    }
+
+    registered.insert(cid);
+    metadataCommitment.insert(cid, disclose(metaCommitment));
+    fundingColor.insert(cid, disclose(fundingTokenColor));
+    priceNum.insert(cid, disclose(pNum));
+    priceDen.insert(cid, disclose(pDen));
+    targetFunding.insert(cid, disclose(target));
+    maxAllocation.insert(cid, disclose(maxAlloc));
+    minPledge.insert(cid, disclose(minPledgeUnits));
+    maxPledge.insert(cid, disclose(maxPledgeUnits));
+    selfServeThreshold.insert(cid, disclose(selfServe));
+    deadline.insert(cid, disclose(deadlineSecs));
+    organizerKey.insert(cid, disclose(orgKey));
+    campaignAdminKey.insert(cid, disclose(adminKey));
+    reviewerKeys.insert(cid, disclose(revKeys));
+    requirePublicationApproval.insert(cid, disclose(requirePublication));
+    feeBps.insert(cid, disclose(fee));
+    feeTaken.insert(cid, 0);
+    withdrawn.insert(cid, 0);
+
+    status.insert(cid, CampaignStatus.OPEN);
+    sold.insert(cid, 0);
+    received.insert(cid, 0);
+    settleCount.insert(cid, 0);
+    cancelCount.insert(cid, 0);
+    for (const m of [0, 1, 2]) {
+        const k = subjectKey(cid, m);
+        evidenceRound.insert(k, 0);
+        attestStatus.insert(k, AttestStatus.NONE);
+        approvalCount.insert(k, 0);
+        rejectionCount.insert(k, 0);
+    }
+    // The publication review opens at once, over the metadata commitment.
+    const pk = subjectKey(cid, 3);
+    evidenceRound.insert(pk, 0);
+    openRound(cid, 3, disclose(metaCommitment));
+    campaignCount.increment(1);
+}
+
+// ───────────── 2. Settlement ─────────────
+
+// One settle call is merged by the settler with K proven pledge offers. It
+// mints `totalAlloc` of this campaign's allocation token with NO output (the
+// pledgers' self-addressed outputs consume it) and receives `totalPay` of the
+// funding token into the campaign vault (the pledgers' inputs fund it). The
+// ledger rejects the merged transaction unless both net to zero.
+export circuit settle(id: Bytes<32>, totalAlloc: Uint<64>, totalPay: Uint<128>): [] {
+    const cid = disclose(id);
+    assertRegistered(cid);
+    assert(status.lookup(cid) == CampaignStatus.OPEN, "Campaign is not open for settlement");
+    assert(!suspended.member(cid), "Campaign is suspended");
+    assert(blockTimeLt(deadline.lookup(cid)), "The funding deadline has passed");
+    if (requirePublicationApproval.lookup(cid)) {
+        assert(attestStatus.lookup(subjectKey(cid, 3)) == AttestStatus.APPROVED,
+               "The campaign's publication has not been approved by two reviewers");
+    }
+    const alloc = disclose(totalAlloc);
+    const pay = disclose(totalPay);
+    assert(alloc > 0, "Nothing to settle");
+    assert(priceMatches(cid, alloc, pay), "Payment does not equal price times allocation");
+
+    // Gate: below the self-serve threshold only the organizer or an admin may settle.
+    if (received.lookup(cid) < selfServeThreshold.lookup(cid)) {
+        assert(isOrganizerOf(cid) || isAdminOf(cid),
+               "Below the self-serve threshold only the organizer or an administrator may settle");
+    }
+
+    const newSold = (sold.lookup(cid) + alloc) as Uint<64>;
+    assert(newSold <= maxAllocation.lookup(cid), "Settlement would exceed the maximum allocation");
+    const newReceived = (received.lookup(cid) + pay) as Uint<128>;
+    assert(newReceived <= targetFunding.lookup(cid), "Settlement would exceed the funding target");
+
+    // (1) Flat-mint the aggregate allocation — no output here.
+    kernel.mintShielded(campaignDomain(cid), alloc);
+
+    // (2) Receive the aggregate payment into this campaign's vault.
+    const color = fundingColor.lookup(cid);
+    const payCoin = ShieldedCoinInfo {
+        nonce: evolveNonce(nonceSeq as Uint<128>, color),
+        color: color,
+        value: pay
+    };
+    receiveShielded(payCoin);
+    nonceSeq = (nonceSeq + 1) as Uint<64>;
+    if (vault.member(cid)) {
+        vault.insertCoin(cid, mergeCoinImmediate(vault.lookup(cid), payCoin), selfOwner());
+    } else {
+        vault.insertCoin(cid, payCoin, selfOwner());
+    }
+
+    // (3) Accounting; lock at target.
+    sold.insert(cid, newSold);
+    received.insert(cid, newReceived);
+    settleCount.insert(cid, (settleCount.lookup(cid) + 1) as Uint<64>);
+    if (newReceived == targetFunding.lookup(cid)) {
+        status.insert(cid, CampaignStatus.LOCKED);
+    }
+}
+
+// ───────────── 3. Cancel (return allocation, get the payment back) ─────────────
+
+// Open to any holder while the campaign is OPEN or EXPIRED (never once LOCKED,
+// and not blocked by a suspension). The caller's wallet funds a contract-
+// addressed coin of `alloc` allocation units (absorbed, out of circulation);
+// `pay` funding units go from the vault to `recipient` — an explicit argument,
+// never ownPublicKey(), which is an unconstrained witness.
+export circuit cancel(id: Bytes<32>, alloc: Uint<64>, pay: Uint<128>, recipient: Bytes<32>): [] {
+    const cid = disclose(id);
+    assertRegistered(cid);
+    assert(status.lookup(cid) != CampaignStatus.LOCKED, "Campaign is locked; allocations can no longer be returned");
+    const a = disclose(alloc);
+    const p = disclose(pay);
+    assert(a > 0, "Nothing to return");
+    assert(a <= sold.lookup(cid), "Returned allocation exceeds what was sold");
+    assert(priceMatches(cid, a, p), "Refund does not equal price times allocation");
+    assert(vault.member(cid), "The campaign vault is empty");
+
+    // (1) Absorb the returned allocation (the holder supplies it as a Zswap input).
+    const color = allocationColor(cid);
+    const returned = ShieldedCoinInfo {
+        nonce: evolveNonce(nonceSeq as Uint<128>, color),
+        color: color,
+        value: a as Uint<128>
+    };
+    receiveShielded(returned);
+    nonceSeq = (nonceSeq + 1) as Uint<64>;
+
+    // (2) Refund from the vault; write back the change.
+    const result = sendShielded(
+        vault.lookup(cid),
+        left<ZswapCoinPublicKey, ContractAddress>(ZswapCoinPublicKey { bytes: disclose(recipient) }),
+        p
+    );
+    if (result.change.is_some) {
+        vault.insertCoin(cid, result.change.value, selfOwner());
+    } else {
+        vault.remove(cid);
+    }
+
+    // (3) Accounting.
+    sold.insert(cid, (sold.lookup(cid) - a) as Uint<64>);
+    received.insert(cid, (received.lookup(cid) - p) as Uint<128>);
+    cancelCount.insert(cid, (cancelCount.lookup(cid) + 1) as Uint<64>);
+}
+
+// ───────────── 4. Withdraw (organizer, after lock) ─────────────
+
+// Sends the vault to `recipient` minus the platform fee, which moves into the
+// platform fee vault of that colour. `fee` must be exactly
+// floor(value · feeBps / 10000); Compact has no division, so the caller
+// supplies it and the circuit checks it by multiplication.
+export circuit withdraw(id: Bytes<32>, recipient: Bytes<32>, fee: Uint<128>): [] {
+    const cid = disclose(id);
+    assertRegistered(cid);
+    assert(status.lookup(cid) == CampaignStatus.LOCKED, "Campaign has not reached its target");
+    assert(!suspended.member(cid), "Campaign is suspended");
+    assertOrganizer(cid);
+    assert(vault.member(cid), "The campaign vault is empty");
+
+    const coin = vault.lookup(cid);
+    const f = disclose(fee);
+    const bps = feeBps.lookup(cid);
+    // f == floor(value · bps / 10000)  ⇔  f·10000 ≤ value·bps < (f+1)·10000.
+    // Field math (values < 2^128, bps < 2^16: no wrap in the ~2^254 field).
+    const lhs = (f as Field) * 10000;
+    const rhs = (coin.value as Field) * (bps as Field);
+    assert(f < coin.value, "Fee would consume the whole vault");
+    // f·10000 ≤ rhs and rhs − f·10000 < 10000, both checked on Uint after a safe subtraction.
+    const slack = (rhs - lhs) as Uint<128>;
+    assert(slack < 10000, "Fee does not match the campaign's fee rate");
+
+    const net = (coin.value - f) as Uint<128>;
+    const result = sendShielded(
+        coin,
+        left<ZswapCoinPublicKey, ContractAddress>(ZswapCoinPublicKey { bytes: disclose(recipient) }),
+        net
+    );
+    vault.remove(cid);
+    if (result.change.is_some) {
+        // The change is exactly the fee: bank it in the platform fee vault.
+        const change = result.change.value;
+        if (feeVault.member(coin.color)) {
+            feeVault.insertCoin(coin.color, mergeCoinImmediate(feeVault.lookup(coin.color), change), selfOwner());
+            feesCollected.insert(coin.color, (feesCollected.lookup(coin.color) + change.value) as Uint<128>);
+        } else {
+            feeVault.insertCoin(coin.color, change, selfOwner());
+            feesCollected.insert(coin.color, change.value);
+        }
+    }
+    feeTaken.insert(cid, f);
+    withdrawn.insert(cid, net);
+}
+
+// The platform admin drains the fee vault of one funding colour.
+export circuit withdrawFees(color: Bytes<32>, recipient: Bytes<32>): [] {
+    assert(isPlatformAdmin(), "Only the platform administrator can withdraw fees");
+    const c = disclose(color);
+    assert(feeVault.member(c), "No fees collected in that token");
+    const coin = feeVault.lookup(c);
+    sendShielded(
+        coin,
+        left<ZswapCoinPublicKey, ContractAddress>(ZswapCoinPublicKey { bytes: disclose(recipient) }),
+        coin.value
+    );
+    feeVault.remove(c);
+    feesCollected.insert(c, 0);
+}
+
+// ───────────── 5. Brakes ─────────────
+
+// The platform can stop settlement and payout but can never move a vault:
+// holders keep their refund path (`cancel`) while suspended.
+export circuit suspend(id: Bytes<32>): [] {
+    const cid = disclose(id);
+    assertRegistered(cid);
+    assertAdmin(cid);
+    assert(!suspended.member(cid), "Campaign is already suspended");
+    suspended.insert(cid);
+}
+
+export circuit resume(id: Bytes<32>): [] {
+    const cid = disclose(id);
+    assertRegistered(cid);
+    assertAdmin(cid);
+    assert(suspended.member(cid), "Campaign is not suspended");
+    suspended.remove(cid);
+}
+
+// Liveness: after the deadline anyone may mark an unlocked campaign expired.
+// Settlement stops; refunds stay open.
+export circuit expire(id: Bytes<32>): [] {
+    const cid = disclose(id);
+    assertRegistered(cid);
+    assert(status.lookup(cid) == CampaignStatus.OPEN, "Campaign is not open");
+    assert(blockTimeGte(deadline.lookup(cid)), "The funding deadline has not passed");
+    status.insert(cid, CampaignStatus.EXPIRED);
+}
+
+// ───────────── 6. Attestations (accountability, not custody) ─────────────
+
+// Organizer submits evidence for subject 0..2 (milestones) or 3 (publication:
+// a re-submission after rejection). Milestones are reviewed in order.
+export circuit submitEvidence(id: Bytes<32>, subject: Uint<8>, sha256: Bytes<32>): [] {
+    const cid = disclose(id);
+    assertRegistered(cid);
+    assertOrganizer(cid);
+    const s = disclose(subject);
+    assert(s < 4, "Invalid subject");
+    const k = subjectKey(cid, s);
+    const st = attestStatus.lookup(k);
+    assert(st == AttestStatus.NONE || st == AttestStatus.REJECTED,
+           "Evidence is already under review or approved");
+    if (s == 1) {
+        assert(attestStatus.lookup(subjectKey(cid, 0)) == AttestStatus.APPROVED,
+               "The previous milestone must be approved first");
+    }
+    if (s == 2) {
+        assert(attestStatus.lookup(subjectKey(cid, 1)) == AttestStatus.APPROVED,
+               "The previous milestone must be approved first");
+    }
+    openRound(cid, s, disclose(sha256));
+}
+
+// A reviewer approves or rejects the current round of a subject. Two
+// approvals → APPROVED; two rejections → REJECTED (organizer may resubmit).
+export circuit attest(id: Bytes<32>, subject: Uint<8>, approve: Boolean): [] {
+    const cid = disclose(id);
+    assertRegistered(cid);
+    const s = disclose(subject);
+    assert(s < 4, "Invalid subject");
+    const k = subjectKey(cid, s);
+    assert(attestStatus.lookup(k) == AttestStatus.PENDING, "Nothing awaiting review for this subject");
+    const slot = reviewerSlot(cid);
+    const round = evidenceRound.lookup(k);
+    const vk = voteKey(cid, s, round, slot);
+    assert(!votes.member(vk), "This reviewer has already voted on this evidence");
+    const ok = disclose(approve);
+    votes.insert(vk, Vote { subject: s, round: round, slot: slot, approve: ok });
+    if (ok) {
+        const n = (approvalCount.lookup(k) + 1) as Uint<8>;
+        approvalCount.insert(k, n);
+        if (n >= 2) {
+            attestStatus.insert(k, AttestStatus.APPROVED);
+        }
+    } else {
+        const n = (rejectionCount.lookup(k) + 1) as Uint<8>;
+        rejectionCount.insert(k, n);
+        if (n >= 2) {
+            attestStatus.insert(k, AttestStatus.REJECTED);
+        }
+    }
+}

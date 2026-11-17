@@ -5,6 +5,8 @@
 // generated Compact bindings, midnight-js, ledger or wallet packages directly.
 // Implementation: src/lib/chain/** + src/lib/midnight/** (Agent 1).
 
+import type { CampaignTerms, DecodedOffer, OfferStatus, PledgeReceipt } from '@/types/offers';
+
 export type Hex = string; // lowercase, no 0x prefix
 export type NetworkId = 'undeployed' | 'preview' | 'preprod';
 
@@ -30,7 +32,18 @@ export type CircuitName =
   | 'refundContribution'
   | 'completeCampaign'
   | 'cancelCampaign'
-  | 'expireCampaign';
+  | 'expireCampaign'
+  // OpenPalmRegistry (offer-file architecture)
+  | 'registerCampaign'
+  | 'settle'
+  | 'cancel'
+  | 'withdraw'
+  | 'withdrawFees'
+  | 'suspend'
+  | 'resume'
+  | 'expire'
+  | 'submitEvidence'
+  | 'attest';
 
 export type Role = 'organizer' | 'admin' | 'reviewer' | 'beneficiary';
 
@@ -233,4 +246,26 @@ export interface ChainAdapter {
 
   // Receipts (device only)
   listReceipts(): Promise<ContributionReceipt[]>;
+
+  // Offer-file pledges (OpenPalm 2.0). Givers pay no DUST: offers are built with payFees:false.
+  buildPledgeOffer(
+    args: { terms: CampaignTerms; giveAmount: bigint; wantAmount: bigint; campaignSlug?: string },
+    onStage?: OnStage,
+  ): Promise<Result<{ bech32: string; decoded: DecodedOffer; receipt: PledgeReceipt }>>;
+  publishOffer(bech32: string): Promise<Result<{ offerId: Hex; status: OfferStatus; statusReason: string | null }>>;
+  listPledgeReceipts(): Promise<PledgeReceipt[]>;
+  readOfferStatus(offerId: Hex): Promise<Result<OfferStatusView>>;
+  /** Spends the whole balance of that colour to self, which kills every offer backed by it. Giver pays DUST for this one tx. */
+  cancelByRespend(nullifier: Hex, onStage?: OnStage): Promise<Result<{ txId: Hex; respentAmount: bigint; color: Hex }>>;
+  /** Return allocation tokens for the payment while the campaign is not locked. */
+  cancelAllocation(args: { terms: CampaignTerms; alloc: bigint }, onStage?: OnStage): Promise<Result<TxRef>>;
+}
+
+/** What GET /v1/offers/[id] says about one offer (fields beyond these are passed through in `raw`). */
+export interface OfferStatusView {
+  offerId: Hex;
+  status: OfferStatus;
+  statusReason: string | null;
+  campaignId: Hex | null;
+  raw: unknown;
 }

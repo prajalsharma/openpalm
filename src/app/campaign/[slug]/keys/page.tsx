@@ -42,16 +42,16 @@ export default async function KeysPage({ params }: { params: Promise<{ slug: str
           {campaign.title}
         </Link>
       </p>
-      <h1 className="mt-2 text-2xl font-semibold text-ink">Your keys for this campaign</h1>
+      <h1 className="mt-2 text-xl font-semibold sm:text-2xl">Your keys for this campaign</h1>
       <p className="mt-2 max-w-prose text-md text-ink-2">
-        Your browser creates a secret just for this campaign. Only its public key is sent to OpenPalm and written into the escrow.
+        Your browser creates a secret just for this campaign. Only its public key is sent to OpenPalm and written on chain.
       </p>
       <p className="mt-3"><Status tone={app.tone}>{app.label}</Status></p>
 
       <BackupKeysPanel className="mt-8" />
 
       <section aria-labelledby="roles" className="mt-10">
-        <h2 id="roles" className="text-lg font-semibold text-ink">Your roles</h2>
+        <h2 id="roles" className="text-lg font-semibold">Your roles</h2>
         <div className="mt-2 divide-y divide-line border-y border-line">
           {isOrganizer ? <RegisterKeyCard campaignId={campaign.id} chainCampaignId={campaign.chainCampaignId} role="organizer" registeredKey={undefined} /> : null}
           {reviewerSeat ? (
@@ -76,13 +76,13 @@ export default async function KeysPage({ params }: { params: Promise<{ slug: str
           {isAdmin ? <RegisterKeyCard campaignId={campaign.id} chainCampaignId={campaign.chainCampaignId} role="admin" registeredKey={undefined} /> : null}
         </div>
         {campaign.appStatus === 'approved' ? (
-          <p className="mt-3 text-sm text-ink-2">The escrow is deployed once all seven keys are registered.</p>
+          <p className="mt-3 text-sm text-ink-2">The campaign goes live on chain once all seven keys are registered.</p>
         ) : null}
       </section>
 
       {myMilestones.length && campaign.contractAddress ? (
         <section aria-labelledby="payouts" className="mt-12">
-          <h2 id="payouts" className="text-lg font-semibold text-ink">Payouts</h2>
+          <h2 id="payouts" className="text-lg font-semibold">Payouts</h2>
           <div className="mt-4">
             <BeneficiaryClaim campaignId={campaign.id} address={campaign.contractAddress} positions={myMilestones.map((m) => m.position)} />
           </div>

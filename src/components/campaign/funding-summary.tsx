@@ -20,7 +20,7 @@ export function FundingSummary({ state, verifyHref }: { state: CampaignOnChainSt
       <ProgressBar className="mt-4" value={pct} label="Share of target raised" />
       <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
         <div>
-          <dt className="text-ink-2">Contributions</dt>
+          <dt className="text-ink-2">Gifts</dt>
           <dd className="mt-0.5 text-base font-medium tabular-nums text-ink">{state.contributionCount}</dd>
         </div>
         <div>
@@ -36,11 +36,11 @@ export function FundingSummary({ state, verifyHref }: { state: CampaignOnChainSt
       </dl>
       {state.reviewDeadline > 0 && (state.status === 'FUNDING' || state.status === 'FUNDED' || state.status === 'IN_PROGRESS') ? (
         <p className="mt-4 text-sm text-ink-2">
-          If milestones are not finished by {formatDate(state.reviewDeadline * 1000)}, anyone can unlock the escrow for refunds.
+          If milestones are not finished by {formatDate(state.reviewDeadline * 1000)}, anyone can unlock the contract for refunds.
         </p>
       ) : null}
       <p className="mt-4 text-sm text-ink-2">
-        Read from the Midnight ledger{state.observedAtBlock !== null ? ` at block ${state.observedAtBlock.toLocaleString('en-US')}` : ''}.
+        Read from the chain{state.observedAtBlock !== null ? ` at block ${state.observedAtBlock.toLocaleString('en-US')}` : ''}.
         {verifyHref ? (
           <>
             {' '}

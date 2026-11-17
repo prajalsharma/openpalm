@@ -37,7 +37,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       return null;
     }
     if (!a.isWalletAvailable()) {
-      setError({ code: 'WALLET_NOT_FOUND', message: 'No Midnight wallet found in this browser.' });
+      setError({ code: 'WALLET_NOT_FOUND', message: 'No compatible wallet found in this browser.' });
       setStatus('error');
       return null;
     }

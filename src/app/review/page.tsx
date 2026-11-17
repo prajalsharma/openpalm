@@ -41,7 +41,7 @@ export default async function ReviewPage() {
               <section key={a.id} aria-labelledby={`c-${a.id}`}>
                 <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <h2 id={`c-${a.id}`} className="text-lg font-semibold text-ink">
+                    <h2 id={`c-${a.id}`} className="text-lg font-semibold">
                       {a.campaign.appStatus === 'live' ? <Link href={`/campaign/${a.campaign.slug}`} className="underline-offset-4 hover:underline">{a.campaign.title}</Link> : a.campaign.title}
                     </h2>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
@@ -58,7 +58,7 @@ export default async function ReviewPage() {
                   {b && a.campaign.contractAddress ? (
                     <ReviewCampaign campaignId={a.campaign.id} address={a.campaign.contractAddress} slot={a.slot} milestones={b.milestones} evidence={b.evidence} transactions={b.transactions} />
                   ) : (
-                    <p className="text-base text-ink-2">The escrow isn&apos;t live yet. Reviews open after it is deployed.</p>
+                    <p className="text-base text-ink-2">This campaign isn&apos;t live yet. Reviews open once it is.</p>
                   )}
                 </div>
               </section>

@@ -5,6 +5,7 @@ import type { Tone } from '@/lib/ui/labels';
 const DOT: Record<Tone, string> = {
   neutral: 'bg-ink-2',
   accent: 'bg-accent',
+  verified: 'bg-verified',
   pending: 'bg-pending',
   danger: 'bg-danger',
   muted: 'bg-line-strong',
@@ -13,22 +14,18 @@ const DOT: Record<Tone, string> = {
 const TEXT: Record<Tone, string> = {
   neutral: 'text-ink',
   accent: 'text-accent-ink',
+  verified: 'text-verified-ink',
   pending: 'text-pending-ink',
   danger: 'text-danger-ink',
-  muted: 'text-ink-2',
+  muted: 'text-ink-3',
 };
 
-/** Dot-and-word status. Colour is never the only signal: the word carries the meaning. */
+/** Dot-and-word status for real states only. The word carries the meaning; colour supports it. */
 export function Status({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-sm font-medium', TEXT[tone], className)}>
+    <span className={cn('inline-flex items-center gap-1.5 text-sm font-semibold', TEXT[tone], className)}>
       <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT[tone])} />
       {children}
     </span>
   );
-}
-
-/** Flat tag for categories. */
-export function Tag({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex items-center rounded-sm bg-sunken px-1.5 py-0.5 text-sm text-ink-2', className)}>{children}</span>;
 }

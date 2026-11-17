@@ -38,3 +38,15 @@ export const CompiledToken = CompiledContract.make('MockShieldedUSD', TokenContr
   CompiledContract.withVacantWitnesses,
   CompiledContract.withCompiledFileAssets(TOKEN_ZK_PATH),
 );
+
+// ── OpenPalmRegistry (Agent 2's contract), browser handle ──
+import { Contract as RegistryContractB } from '../../../contracts/managed/OpenPalmRegistry/contract/index.js';
+import { createRegistryPrivateState as createRegistryPrivateStateB, registryWitnesses as registryWitnessesB } from '../../../contracts/registry-witnesses';
+
+export const REGISTRY_ZK_PATH = 'zk/OpenPalmRegistry';
+export const REGISTRY_PRIVATE_STATE_ID_B = 'openpalmRegistry';
+export { createRegistryPrivateStateB };
+export const CompiledRegistry = CompiledContract.make('OpenPalmRegistry', RegistryContractB).pipe(
+  CompiledContract.withWitnesses(registryWitnessesB as never),
+  CompiledContract.withCompiledFileAssets(REGISTRY_ZK_PATH),
+);

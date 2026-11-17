@@ -41,7 +41,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <Container className="pt-10 sm:pt-14">
-      <PageHeader title="Admin" description="Approve campaigns, deploy escrows and moderate. Admins can never move escrowed funds." />
+      <PageHeader title="Admin" description="Approve campaigns, put them on chain and moderate. Admins can pause a campaign but never move its funds." />
       <nav aria-label="Admin sections" className="-mx-4 mt-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex gap-1 border-b border-line">
           {TABS.map((t) => (
@@ -74,7 +74,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 async function Applications({ repo }: { repo: Repository }) {
   const [submitted, profiles] = await Promise.all([repo.listCampaignsForAdmin('submitted'), repo.listProfilesForAdmin()]);
   const reviewers = profiles.filter((p) => p.role === 'reviewer').map((p) => ({ id: p.id, displayName: p.displayName, email: p.email }));
-  if (!submitted.length) return <EmptyState title="No applications waiting">New submissions from organizers appear here.</EmptyState>;
+  if (!submitted.length) return <EmptyState title="No applications waiting">New submissions from organisers appear here.</EmptyState>;
   const org = new Map(profiles.map((p) => [p.id, p]));
   return (
     <ul className="space-y-6">
@@ -157,7 +157,7 @@ async function Live({ repo }: { repo: Repository }) {
             <CampaignMeta c={c} link />
             {c.contractAddress ? (
               <p className="mt-2 flex items-center gap-2 text-sm text-ink-2">
-                Escrow <Hash value={c.contractAddress} label="contract address" />
+                Contract <Hash value={c.contractAddress} label="contract address" />
                 <Link href={`/verify/${c.contractAddress}`} className="text-accent-ink underline-offset-4 hover:underline">Trust record</Link>
               </p>
             ) : null}
@@ -225,7 +225,7 @@ function CampaignMeta({ c, link }: { c: Campaign; link?: boolean }) {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="text-md font-semibold text-ink">
+        <h3 className="text-md font-semibold">
           {link ? <Link href={`/campaign/${c.slug}`} className="underline-offset-4 hover:underline">{c.title}</Link> : c.title}
         </h3>
         <Status tone={s.tone}>{s.label}</Status>

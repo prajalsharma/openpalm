@@ -9,7 +9,10 @@ import { TrustCenter } from '@/components/verify/trust-center';
 import { CreateWizard } from '@/components/create/wizard';
 import { ReviewCampaign } from '@/components/review/review-campaign';
 import { OrganizerManage } from '@/components/dashboard/organizer-manage';
-import { ContributionPanel } from '@/components/campaign/contribution-panel';
+import { PledgePanel } from '@/components/pledge/pledge-panel';
+import { PledgeFiguresView } from '@/components/pledge/pledge-figures';
+import type { PledgeSummaryView } from '@/lib/ui/offers';
+import type { CampaignTerms } from '@/types/offers';
 import { receiptStatus } from '@/components/dashboard/receipts';
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
@@ -45,9 +48,9 @@ export function GalleryClient({ view }: { view: GalleryView }) {
     return (
       <Container className="pt-10 sm:pt-14">
         <header className="border-b border-line pb-8">
-          <h1 className="text-2xl font-semibold text-ink">Public trust record</h1>
+          <h1 className="text-xl font-semibold sm:text-2xl">Legacy contract record</h1>
           <p className="mt-2 text-md text-ink">{campaigns[0]!.title}</p>
-          <p className="mt-3 max-w-2xl text-md text-ink-2">Everything on this page is read directly from the escrow contract on Midnight. OpenPalm cannot edit it.</p>
+          <p className="mt-3 max-w-2xl text-md text-ink-2">Everything on this page is read from the chain. OpenPalm cannot edit it.</p>
         </header>
         <div className="mt-10">
           <TrustCenter
@@ -61,7 +64,7 @@ export function GalleryClient({ view }: { view: GalleryView }) {
   if (view === 'create')
     return (
       <Container className="pt-10 sm:pt-14">
-        <h1 className="text-2xl font-semibold text-ink">Start a campaign</h1>
+        <h1 className="text-xl font-semibold sm:text-2xl">Start a campaign</h1>
         <p className="mt-2 max-w-2xl text-md text-ink-2">Eight short steps. Your progress is kept in this browser until you submit.</p>
         <div className="mt-10">
           <CreateWizard />
@@ -75,7 +78,7 @@ export function GalleryClient({ view }: { view: GalleryView }) {
           <PageHeader title="Reviews" description="Approve a milestone only when the committed file shows the money was spent as promised. Two of three reviewers must agree." />
           <section className="mt-10">
             <div className="border-b border-line pb-4">
-              <h2 className="text-lg font-semibold text-ink">{campaigns[0]!.title}</h2>
+              <h2 className="text-lg font-semibold">{campaigns[0]!.title}</h2>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-ink-2">
                 <span>Your seat: 2</span>
                 <Status tone="accent">Live</Status>
@@ -106,11 +109,18 @@ export function GalleryClient({ view }: { view: GalleryView }) {
 
 function States() {
   const addr = fundingState.address;
-  const variants: [string, CampaignOnChainState][] = [
-    ['Funded', { ...fundingState, status: 'FUNDED' }],
-    ['Target missed', { ...fundingState, status: 'FAILED_REFUNDABLE' }],
-    ['Deadline passed, finalize', { ...fundingState, deadline: Math.floor(Date.now() / 1000) - 3600 }],
-  ];
+  // Fixture figures for component review on this dev-only page. Never shown on product routes.
+  const summary = (over: Partial<PledgeSummaryView>): PledgeSummaryView => ({
+    campaignId: 'c1', grossPledged: 6_400_000_000n, uniqueBacking: 4_100_000_000n, overlapping: 900_000_000n, settled: 2_500_000_000n,
+    liveOfferCount: 31, settledOfferCount: 12, consumedOfferCount: 4, expiredOfferCount: 1, targetFunding: 12_000_000_000n, lockedOnChain: false,
+    settledSource: 'registry', settledObservedAtBlock: 182_044, computedAt: new Date().toISOString(), ...over,
+  });
+  const terms: CampaignTerms = {
+    campaignId: '11'.repeat(32), registryAddress: '22'.repeat(32), network: 'preview', fundingColor: '33'.repeat(32),
+    allocation: { campaignId: '11'.repeat(32), color: '44'.repeat(32), symbol: 'OP-FIXTURE', decimals: 0, maxSupply: 12_000n },
+    priceNumerator: 1_000_000n, priceDenominator: 1n, targetFunding: 12_000_000_000n, minPledge: 1_000_000n, maxPledge: 5_000_000_000n,
+    selfServeThreshold: 1_000_000_000n, deadline: Math.floor(Date.now() / 1000) + 86_400 * 20, metadataCommitment: '55'.repeat(32),
+  };
   const receipt = (milestone: number, nonce: string): ContributionReceipt => ({ contractAddress: addr, network: 'preprod', campaignSlug: 'sample-1', milestone, value: 250_000_000n, coinNonce: nonce, refundSecret: '00', txId: '00', createdAt: new Date().toISOString() });
   const rs = [
     ['Held', receiptStatus(receipt(0, fundingState.pot[0]!.nonce), fundingState)],
@@ -122,14 +132,27 @@ function States() {
   return (
     <Container className="space-y-12 py-10">
       <section>
-        <h2 className="mb-4 text-lg font-semibold">Contribution panel states</h2>
+        <h2 className="mb-4 text-lg font-semibold">Pledge figures (fixtures)</h2>
         <div className="grid gap-6 lg:grid-cols-3">
-          {variants.map(([label, s]) => (
-            <div key={label} className="rounded-lg border border-line bg-surface p-5">
-              <p className="mb-3 text-sm text-ink-2">{label}</p>
-              <ContributionPanel campaignId="c1" campaignSlug="sample-1" address={addr} milestones={milestones} state={s} onChanged={() => {}} />
+          {([['Open', summary({})], ['Locked at target', summary({ settled: 12_000_000_000n, lockedOnChain: true })], ['Chain unreadable', summary({ settledSource: 'unavailable', settled: 0n, settledObservedAtBlock: null })]] as const).map(([label, s]) => (
+            <div key={label} className="rounded-lg border border-line bg-surface p-6">
+              <p className="mb-4 text-sm text-ink-3">{label}</p>
+              <PledgeFiguresView summary={s} />
             </div>
           ))}
+        </div>
+      </section>
+      <section>
+        <h2 className="mb-4 text-lg font-semibold">Pledge panel</h2>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-lg border border-line bg-surface p-6">
+            <p className="mb-4 text-sm text-ink-3">Terms not readable yet</p>
+            <PledgePanel campaign={{ id: 'c1', chainCampaignId: '11'.repeat(32), slug: 'sample-1', title: 'Sample' }} terms={null} />
+          </div>
+          <div className="rounded-lg border border-line bg-surface p-6">
+            <p className="mb-4 text-sm text-ink-3">Terms readable (fixture)</p>
+            <PledgePanel campaign={{ id: 'c1', chainCampaignId: '11'.repeat(32), slug: 'sample-1', title: 'Sample' }} terms={terms} />
+          </div>
         </div>
       </section>
       <section>
@@ -150,7 +173,7 @@ function States() {
         </div>
         <div>
           <h2 className="mb-4 text-lg font-semibold">Indexer down</h2>
-          <ChainUnavailable message="Can't reach the Midnight indexer." onRetry={() => {}} />
+          <ChainUnavailable message="Can't read the chain right now." onRetry={() => {}} />
         </div>
       </section>
     </Container>
@@ -163,7 +186,7 @@ function Components() {
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Buttons</h2>
         <div className="flex flex-wrap gap-2">
-          <Button>Contribute</Button>
+          <Button>Sign pledge</Button>
           <Button variant="secondary">Secondary</Button>
           <Button variant="ghost">Ghost</Button>
           <Button variant="danger">Reject</Button>
@@ -190,7 +213,8 @@ function Components() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Status</h2>
         <div className="flex flex-wrap gap-5">
-          <Status tone="accent">Approved</Status>
+          <Status tone="accent">Live</Status>
+          <Status tone="verified">Settled</Status>
           <Status tone="pending">In review</Status>
           <Status tone="danger">Rejected</Status>
           <Status tone="neutral">Completed</Status>

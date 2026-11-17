@@ -196,7 +196,7 @@ export function CreateWizard() {
           <ProgressBar className="mt-2" value={((step + 1) / STEPS.length) * 100} label="Wizard progress" />
         </div>
 
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-ink focus:outline-none">
+        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold focus:outline-none">
           {STEP_TITLES[step]}
         </h2>
         <p className="mt-1.5 max-w-prose text-base text-ink-2">{STEP_HINTS[step]}</p>
@@ -290,7 +290,7 @@ export function CreateWizard() {
                   <span className="text-base font-medium text-ink">{TUSD_SYMBOL}</span>
                   <span className="text-sm text-ink-2">Test token, no monetary value</span>
                 </div>
-                <p className="mt-2 text-sm text-ink-2">OpenPalm runs on a Midnight test network. {TUSD_DISCLAIMER}</p>
+                <p className="mt-2 text-sm text-ink-2">OpenPalm runs on a test network. {TUSD_DISCLAIMER}</p>
               </div>
             </>
           ) : null}
@@ -464,7 +464,7 @@ export function CreateWizard() {
 
 const STEP_TITLES = [
   'Tell supporters what this is for',
-  'Who is organizing',
+  'Who is organising',
   'How much you need',
   'Budget',
   'Three milestones',
@@ -475,8 +475,8 @@ const STEP_TITLES = [
 
 const STEP_HINTS = [
   'Be specific. Reviewers check every claim against your evidence later.',
-  'Supporters see this next to the campaign. An admin verifies organizers before anything goes live.',
-  'The escrow is fixed to this target when it is deployed.',
+  'Supporters see this next to the campaign. An admin verifies organisers before anything goes live.',
+  'The target is fixed on chain when the campaign goes live.',
   'Break the target into costs. Supporters see this table on the campaign page.',
   'Money is released in this order. The three amounts must add up to your target exactly.',
   'Reviewers approve a milestone only when these documents are provided.',
@@ -534,7 +534,7 @@ function Preview({ form, draft, aiCount }: { form: DraftForm; draft: ReturnType<
         </p>
         <p className="mt-3 text-base text-ink-2">{draft.summary}</p>
       </PreviewBlock>
-      <PreviewBlock title="Organizer">
+      <PreviewBlock title="Organiser">
         <p className="text-base font-medium text-ink">{draft.organizerName}</p>
         <p className="mt-1 text-base text-ink-2">{draft.organizerBio}</p>
       </PreviewBlock>
@@ -581,12 +581,12 @@ function Submitted({ campaign }: { campaign: Campaign }) {
   return (
     <div className="enter mx-auto max-w-xl py-6">
       <CheckCircle2 className="size-6 text-accent-ink" aria-hidden />
-      <h2 className="mt-4 text-xl font-semibold text-ink">Submitted for review</h2>
+      <h2 className="mt-4 text-xl font-semibold">Submitted for review</h2>
       <p className="mt-2 text-md text-ink-2">&ldquo;{campaign.title}&rdquo; is with the OpenPalm team. Here is what happens next:</p>
       <ol className="mt-6 space-y-3 text-base text-ink-2">
-        <li><span className="font-medium text-ink">1. Review.</span> An admin checks your plan and verifies you as an organizer.</li>
+        <li><span className="font-medium text-ink">1. Review.</span> An admin checks your plan and verifies you as an organiser.</li>
         <li><span className="font-medium text-ink">2. Keys.</span> You, three reviewers and each recipient register a key for this campaign.</li>
-        <li><span className="font-medium text-ink">3. Escrow.</span> The admin deploys the escrow on Midnight and the campaign goes live.</li>
+        <li><span className="font-medium text-ink">3. Go live.</span> The campaign&apos;s terms are written on chain and pledges open.</li>
       </ol>
       <ButtonLink href="/dashboard" className="mt-8">
         Go to your dashboard

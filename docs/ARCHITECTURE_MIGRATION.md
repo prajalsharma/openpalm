@@ -2,6 +2,9 @@
 
 Decision date 2026-11-06, after Midnight team feedback. The escrow-v1 build is preserved at git tag `escrow-v1` and in `contracts/CampaignEscrow.compact` for reuse of its attestation logic; it is **no longer the funding model**.
 
+## Why (product)
+See `docs/PRODUCT_BRIEF.md`: givers private, causes public, one pledge can back several relief campaigns, totals read from chain. Organiser verification is public attestations, not ZK-KYC (Midnight feedback).
+
 ## What changes
 
 | escrow-v1 | OpenPalm 2.0 |

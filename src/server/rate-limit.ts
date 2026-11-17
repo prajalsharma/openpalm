@@ -54,3 +54,11 @@ export function enforceRateLimit(limiter: RateLimiter, key: string): void {
 export const transactionReportLimiter = new RateLimiter(20, 60_000);
 /** POST /api/campaigns/[id]/evidence: 20 uploads per 10 minutes per user. */
 export const evidenceUploadLimiter = new RateLimiter(20, 10 * 60_000);
+/** POST /v1/offers: 30 submissions per minute per IP (or user). */
+export const offerSubmitLimiter = new RateLimiter(30, 60_000);
+/** Public read endpoints (/v1/*, pledge-summary, verify): 120 per minute per IP. */
+export const publicReadLimiter = new RateLimiter(120, 60_000);
+/** POST /api/relay/attest: 10 relayed transactions per 10 minutes per IP/user (the platform pays DUST). */
+export const relayLimiter = new RateLimiter(10, 10 * 60_000);
+/** POST /api/campaigns/[id]/settle: 6 per 10 minutes per user. */
+export const settleLimiter = new RateLimiter(6, 10 * 60_000);

@@ -3,6 +3,9 @@ import type { Campaign, ChainTransaction, EvidenceRecord, Milestone, ReviewerAss
 import type { CampaignBundle } from '@/types/repository';
 import type { CampaignOnChainState } from '@/lib/chain/types';
 
+// Hour-rounded so server and client render the same fixture times (no hydration drift).
+const FIXTURE_NOW = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+
 const U = 1_000_000n;
 const hex = (seed: string) => Array.from({ length: 64 }, (_, i) => ((seed.charCodeAt(i % seed.length) * (i + 7)) % 16).toString(16)).join('');
 
@@ -21,7 +24,7 @@ function campaign(i: number, p: Partial<Campaign>): Campaign {
     organizerVerification: 'verified',
     targetAmount: (12_000n * U).toString(),
     tokenColor: null,
-    deadline: new Date(Date.now() + 1000 * 86400 * (9 + i * 5)).toISOString(),
+    deadline: new Date(FIXTURE_NOW + 1000 * 86400 * (9 + i * 5)).toISOString(),
     chainCampaignId: hex(`cid${i}`),
     contractAddress: hex(`addr${i}`),
     metadataHash: hex(`meta${i}`),
@@ -29,7 +32,7 @@ function campaign(i: number, p: Partial<Campaign>): Campaign {
     network: 'preprod',
     budget: [],
     faq: [],
-    createdAt: new Date(Date.now() - 86400_000 * i).toISOString(),
+    createdAt: new Date(FIXTURE_NOW - 86400_000 * i).toISOString(),
     ...p,
   };
 }
@@ -67,15 +70,15 @@ export const reviewers: ReviewerAssignment[] = [
 ];
 
 export const evidence: EvidenceRecord[] = [
-  { id: 'e1', campaignId: 'c1', milestoneId: 'm0', position: 0, fileName: 'st-nicholas-invoice-0412.pdf', mimeType: 'application/pdf', sizeBytes: 412_330, sha256: hex('ev1'), uploadedBy: 'o1', submissionStatus: 'committed_on_chain', commitTxHash: hex('tx3'), createdAt: new Date(Date.now() - 86400_000 * 2).toISOString() },
-  { id: 'e2', campaignId: 'c1', milestoneId: 'm0', position: 0, fileName: 'operation-report-signed.jpg', mimeType: 'image/jpeg', sizeBytes: 1_830_000, sha256: hex('ev2'), uploadedBy: 'o1', submissionStatus: 'uploaded', commitTxHash: null, createdAt: new Date(Date.now() - 86400_000 * 1).toISOString() },
+  { id: 'e1', campaignId: 'c1', milestoneId: 'm0', position: 0, fileName: 'st-nicholas-invoice-0412.pdf', mimeType: 'application/pdf', sizeBytes: 412_330, sha256: hex('ev1'), uploadedBy: 'o1', submissionStatus: 'committed_on_chain', commitTxHash: hex('tx3'), createdAt: new Date(FIXTURE_NOW - 86400_000 * 2).toISOString() },
+  { id: 'e2', campaignId: 'c1', milestoneId: 'm0', position: 0, fileName: 'operation-report-signed.jpg', mimeType: 'image/jpeg', sizeBytes: 1_830_000, sha256: hex('ev2'), uploadedBy: 'o1', submissionStatus: 'uploaded', commitTxHash: null, createdAt: new Date(FIXTURE_NOW - 86400_000 * 1).toISOString() },
 ];
 
 export const transactions: ChainTransaction[] = [
-  { id: 't1', campaignId: 'c1', milestonePosition: null, txHash: hex('tx1'), circuitName: 'deploy', operation: 'deploy', confirmationStatus: 'finalized', blockHeight: 184_220, createdAt: new Date(Date.now() - 86400_000 * 12).toISOString() },
-  { id: 't2', campaignId: 'c1', milestonePosition: 1, txHash: hex('tx2'), circuitName: 'submitContribution', operation: 'contribute', confirmationStatus: 'finalized', blockHeight: 186_901, createdAt: new Date(Date.now() - 86400_000 * 6).toISOString() },
-  { id: 't3', campaignId: 'c1', milestonePosition: 0, txHash: hex('tx3'), circuitName: 'submitMilestoneEvidence', operation: 'evidence', confirmationStatus: 'finalized', blockHeight: 190_114, createdAt: new Date(Date.now() - 86400_000 * 2).toISOString() },
-  { id: 't4', campaignId: 'c1', milestonePosition: 0, txHash: hex('tx4'), circuitName: 'approveMilestone', operation: 'approve', confirmationStatus: 'pending', blockHeight: null, createdAt: new Date(Date.now() - 3600_000).toISOString() },
+  { id: 't1', campaignId: 'c1', milestonePosition: null, txHash: hex('tx1'), circuitName: 'deploy', operation: 'deploy', confirmationStatus: 'finalized', blockHeight: 184_220, createdAt: new Date(FIXTURE_NOW - 86400_000 * 12).toISOString() },
+  { id: 't2', campaignId: 'c1', milestonePosition: 1, txHash: hex('tx2'), circuitName: 'submitContribution', operation: 'contribute', confirmationStatus: 'finalized', blockHeight: 186_901, createdAt: new Date(FIXTURE_NOW - 86400_000 * 6).toISOString() },
+  { id: 't3', campaignId: 'c1', milestonePosition: 0, txHash: hex('tx3'), circuitName: 'submitMilestoneEvidence', operation: 'evidence', confirmationStatus: 'finalized', blockHeight: 190_114, createdAt: new Date(FIXTURE_NOW - 86400_000 * 2).toISOString() },
+  { id: 't4', campaignId: 'c1', milestonePosition: 0, txHash: hex('tx4'), circuitName: 'approveMilestone', operation: 'approve', confirmationStatus: 'pending', blockHeight: null, createdAt: new Date(FIXTURE_NOW - 3600_000).toISOString() },
 ];
 
 function state(i: number, p: Partial<CampaignOnChainState>): CampaignOnChainState {

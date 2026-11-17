@@ -50,7 +50,7 @@ export function ReviewCampaign(props: Props) {
           ))}
         </>
       ) : (
-        <p className="text-base text-ink-2">Nothing waiting for your review. You&apos;ll see milestones here once the organizer commits evidence.</p>
+        <p className="text-base text-ink-2">Nothing waiting for your review. You&apos;ll see milestones here once the organiser commits evidence.</p>
       )}
 
       <div>
@@ -144,7 +144,7 @@ function MilestoneReview({
         {current ? (
           <EvidenceFile record={current} matches />
         ) : (
-          <Notice tone="danger" className="my-3" title="No uploaded file matches the hash on chain.">Don&apos;t approve. Ask the organizer to upload the exact file they committed.</Notice>
+          <Notice tone="danger" className="my-3" title="No uploaded file matches the hash on chain.">Don&apos;t approve. Ask the organiser to upload the exact file they committed.</Notice>
         )}
         {files.filter((f) => f.id !== current?.id).map((f) => (
           <EvidenceFile key={f.id} record={f} matches={false} />

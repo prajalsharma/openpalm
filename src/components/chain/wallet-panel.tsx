@@ -18,8 +18,9 @@ const MINT_AMOUNT = parseTusd('500') ?? 0n;
  * Wallet connection + balance. Handles: not installed, rejected, wrong network,
  * no tUSD (offers the test faucet), no DUST for fees.
  * `need` = tUSD the next action requires (to flag a low balance).
+ * `feeFree` = the action costs the user no network fee (pledges), so the DUST notice is hidden.
  */
-export function WalletPanel({ need, compact }: { need?: bigint; compact?: boolean }) {
+export function WalletPanel({ need, compact, feeFree }: { need?: bigint; compact?: boolean; feeFree?: boolean }) {
   const { status, session, error, connect, refresh, adapter } = useWallet();
   const mint = useTx<TxRef>();
   const [minted, setMinted] = useState(false);
@@ -52,7 +53,7 @@ export function WalletPanel({ need, compact }: { need?: bigint; compact?: boolea
 
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-md bg-sunken px-3.5 py-3 text-base">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-md bg-sunken px-4 py-3 text-sm">
         <dt className="text-ink-2">Wallet</dt>
         <dd className="truncate text-right font-mono text-sm text-ink" title={session.shieldedAddress}>
           {session.walletName} · {shortHex(session.shieldedAddress, 10, 6)}
@@ -60,13 +61,13 @@ export function WalletPanel({ need, compact }: { need?: bigint; compact?: boolea
         <dt className="text-ink-2">Network</dt>
         <dd className="text-right text-ink">{NETWORK_LABEL[session.network] ?? session.network}</dd>
         <dt className="text-ink-2">Balance</dt>
-        <dd className="text-right font-medium tabular-nums text-ink">{formatTusd(session.tusdBalance)}</dd>
+        <dd className="figure text-right font-semibold text-ink">{formatTusd(session.tusdBalance)}</dd>
       </dl>
       <p className="text-sm text-ink-2">{TUSD_DISCLAIMER}</p>
 
-      {!session.canPayFees ? (
+      {!session.canPayFees && !feeFree ? (
         <Notice tone="pending" title="No DUST for fees.">
-          Generate DUST in your wallet from tNIGHT, then refresh.
+          This action needs a small network fee. Add fee balance in your wallet, then refresh.
           <div className="mt-2">
             <Button size="sm" variant="secondary" onClick={() => void refresh()}>
               Refresh balance

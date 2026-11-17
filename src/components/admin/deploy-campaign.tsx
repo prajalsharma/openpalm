@@ -66,7 +66,7 @@ export function DeployCampaign({ campaign }: { campaign: Pick<Campaign, 'id' | '
       {!done ? (
         <>
           <WalletPanel compact />
-          <Button onClick={() => void deploy()} loading={tx.running} disabled={!session}>Deploy escrow</Button>
+          <Button onClick={() => void deploy()} loading={tx.running} disabled={!session}>Deploy contract</Button>
           <p className="text-sm text-ink-2">Your wallet pays the deployment fee. The contract is fixed to the parameters committed for this campaign.</p>
         </>
       ) : (

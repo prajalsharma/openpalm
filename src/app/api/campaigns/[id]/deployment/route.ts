@@ -81,7 +81,7 @@ export const POST = route(async (req: Request, ctx: Ctx) => {
     await admin
       .from('transactions')
       .upsert(
-        { campaign_id: id, tx_hash: body.txHash, circuit_name: 'deploy', operation: 'Escrow deployed', reported_by: userId },
+        { campaign_id: id, tx_hash: body.txHash, circuit_name: 'deploy', operation: 'Contract deployed', reported_by: userId },
         { onConflict: 'tx_hash,circuit_name', ignoreDuplicates: true },
       );
   }

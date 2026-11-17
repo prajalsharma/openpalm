@@ -19,7 +19,7 @@ export const CIRCUIT_NAMES = [
 ] as const satisfies readonly CircuitName[];
 
 export const OPERATION_LABELS: Record<CircuitName, string> = {
-  deploy: 'Escrow deployed',
+  deploy: 'Contract deployed',
   mint: 'Test tokens minted',
   submitContribution: 'Contribution',
   finalizeFunding: 'Funding finalized',
@@ -31,4 +31,14 @@ export const OPERATION_LABELS: Record<CircuitName, string> = {
   completeCampaign: 'Campaign completed',
   cancelCampaign: 'Campaign cancelled',
   expireCampaign: 'Campaign expired',
+  registerCampaign: 'Campaign registered',
+  settle: 'Campaign settled',
+  cancel: 'Pledge returned',
+  withdraw: 'Organiser withdrawal',
+  withdrawFees: 'Platform fee withdrawal',
+  suspend: 'Campaign suspended',
+  resume: 'Campaign resumed',
+  expire: 'Campaign expired',
+  submitEvidence: 'Evidence committed',
+  attest: 'Reviewer attestation',
 };

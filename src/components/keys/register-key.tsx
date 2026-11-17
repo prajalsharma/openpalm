@@ -13,7 +13,7 @@ import { adapterLoadError } from '@/lib/ui/chain';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const ROLE_LABEL: Record<Role, string> = {
-  organizer: 'Organizer key',
+  organizer: 'Organiser key',
   admin: 'Platform admin key',
   reviewer: 'Reviewer key',
   beneficiary: 'Recipient key',

@@ -88,15 +88,29 @@ export interface KeyStatus {
   missing: string[];
 }
 
-/** Which of the 8 constructor role keys (organizer, admin, 3 reviewers, 3 beneficiaries) are registered. */
-export function keyStatus(c: CampaignRow, ms: MilestoneRow[], rv: ReviewerKeyRow[]): KeyStatus {
+/** 'registry' (OpenPalm 2.0, default) or 'escrow' (escrow-v1 tag). */
+export function campaignModel(env: NodeJS.ProcessEnv = process.env): 'registry' | 'escrow' {
+  return (env.CAMPAIGN_MODEL ?? '').trim().toLowerCase() === 'escrow' ? 'escrow' : 'registry';
+}
+
+/**
+ * Which role keys are registered. Registry (2.0) needs organizer, admin and 3
+ * reviewers; escrow-v1 additionally needs the 3 milestone beneficiaries.
+ */
+export function keyStatus(
+  c: CampaignRow,
+  ms: MilestoneRow[],
+  rv: ReviewerKeyRow[],
+  opts: { requireBeneficiaries?: boolean } = {},
+): KeyStatus {
+  const requireBeneficiaries = opts.requireBeneficiaries ?? campaignModel() === 'escrow';
   const reviewers = [0, 1, 2].map((s) => Boolean(rv.find((r) => r.slot === s)?.reviewer_commitment)) as [boolean, boolean, boolean];
   const beneficiaries = [0, 1, 2].map((p) => Boolean(ms.find((m) => m.position === p)?.beneficiary_key)) as [boolean, boolean, boolean];
   const missing: string[] = [];
   if (!c.organizer_key) missing.push('organizer');
   if (!c.admin_key) missing.push('admin');
   reviewers.forEach((ok, i) => ok || missing.push(`reviewer[${i}]`));
-  beneficiaries.forEach((ok, i) => ok || missing.push(`beneficiary[${i}]`));
+  if (requireBeneficiaries) beneficiaries.forEach((ok, i) => ok || missing.push(`beneficiary[${i}]`));
   return { organizer: Boolean(c.organizer_key), admin: Boolean(c.admin_key), reviewers, beneficiaries, missing };
 }
 
@@ -107,7 +121,7 @@ export function buildDeployParams(
   rv: ReviewerKeyRow[],
   chain: { tokenColor: string; reviewDeadline: string },
 ): DeployCampaignParams {
-  const ks = keyStatus(c, ms, rv);
+  const ks = keyStatus(c, ms, rv, { requireBeneficiaries: true });
   if (ks.missing.length) {
     throw new HttpError(409, 'INVALID_STATE', 'Not every role key is registered yet.', { missing: ks.missing });
   }

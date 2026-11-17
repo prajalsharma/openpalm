@@ -7,7 +7,7 @@ import { Hash } from '@/components/ui/hash';
 
 /** Transactions recorded by the OpenPalm indexer. "Finalized" only once the indexer has seen it. */
 export function TxHistory({ transactions }: { transactions: ChainTransaction[] }) {
-  if (!transactions.length) return <EmptyState title="No transactions yet">Contributions, reviews and payouts will appear here once they reach the chain.</EmptyState>;
+  if (!transactions.length) return <EmptyState title="No transactions yet">Settlements, reviews and evidence commits appear here once they reach the chain.</EmptyState>;
   const sorted = [...transactions].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <div className="-mx-4 overflow-x-auto sm:mx-0">

@@ -18,7 +18,7 @@ export function ChainStateFixtures({ states, children }: { states: Record<string
   return createElement(FixtureContext.Provider, { value: states }, children);
 }
 
-/** Reads public escrow state via GET /api/chain/state/[address]. */
+/** Reads public legacy contract state via GET /api/chain/state/[address]. */
 export function useChainState(address: string | null | undefined): ChainStateResult {
   const fixtures = useContext(FixtureContext);
   const fixture = address && fixtures ? fixtures[address] : undefined;
@@ -37,7 +37,7 @@ export function useChainState(address: string | null | undefined): ChainStateRes
         const res = await fetch(`/api/chain/state/${encodeURIComponent(address)}`, { cache: 'no-store' });
         if (cancelled) return;
         if (res.status === 404) {
-          setError({ kind: 'not-found', message: 'No OpenPalm escrow exists at this address.' });
+          setError({ kind: 'not-found', message: 'No campaign contract exists at this address.' });
           setState(null);
           return;
         }
@@ -50,7 +50,7 @@ export function useChainState(address: string | null | undefined): ChainStateRes
       } catch {
         if (cancelled) return;
         // Keep showing the last good state if we had one; otherwise surface the error.
-        if (!loaded.current) setError({ kind: 'indexer', message: "Can't reach the Midnight indexer." });
+        if (!loaded.current) setError({ kind: 'indexer', message: "Can't read the chain right now." });
       } finally {
         if (!cancelled) setRefreshing(false);
       }
@@ -63,7 +63,7 @@ export function useChainState(address: string | null | undefined): ChainStateRes
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
   if (fixture) return { status: 'ready', state: fixture, error: null, refresh, refreshing: false };
-  if (!address) return { status: 'error', state: null, error: { kind: 'not-found', message: 'This campaign has no escrow yet.' }, refresh };
+  if (!address) return { status: 'error', state: null, error: { kind: 'not-found', message: 'This campaign has no contract yet.' }, refresh };
   if (state) return { status: 'ready', state, error: null, refresh, refreshing };
   if (error) return { status: 'error', state: null, error, refresh };
   return { status: 'loading', state: null, error: null, refresh };

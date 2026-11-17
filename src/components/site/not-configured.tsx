@@ -5,9 +5,9 @@ import { Notice } from '@/components/ui/notice';
 export function NotConfigured({ page }: { page?: string }) {
   return (
     <Container size="narrow" className="pt-16 sm:pt-24">
-      {page ? <h1 className="mb-6 text-2xl font-semibold text-ink">{page}</h1> : null}
-      <Notice tone="pending" title="Supabase is not configured yet.">
-        Campaigns and accounts appear once the database is connected. Public trust records still work.
+      {page ? <h1 className="mb-6 text-xl font-semibold sm:text-2xl">{page}</h1> : null}
+      <Notice tone="pending" title="Campaign data is not connected yet.">
+        Campaigns and accounts appear once it is. Public records on the Verify page still work.
       </Notice>
     </Container>
   );

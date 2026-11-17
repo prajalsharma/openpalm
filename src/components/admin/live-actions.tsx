@@ -25,7 +25,7 @@ export function LiveActions({ campaign }: { campaign: Pick<Campaign, 'id' | 'con
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (tx.state.phase === 'done') return <Notice tone="success" role="status">Cancelled on chain. Unapproved contributions can now be refunded.</Notice>;
+  if (tx.state.phase === 'done') return <Notice tone="success" role="status">Cancelled on chain. Gifts to unapproved milestones can now be refunded.</Notice>;
 
   return (
     <div className="space-y-3">
@@ -50,7 +50,7 @@ export function LiveActions({ campaign }: { campaign: Pick<Campaign, 'id' | 'con
             else setError(r.error.message);
           }}
         >
-          <Field id={`${id}-reason`} label="Reason" hint="Hides the campaign from new contributions. Funds stay in escrow.">
+          <Field id={`${id}-reason`} label="Reason" hint="Hides the campaign from new pledges. Nothing already pledged or settled is moved.">
             <Input id={`${id}-reason`} aria-describedby={`${id}-reason-hint`} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
           <div className="flex gap-2">
@@ -62,7 +62,7 @@ export function LiveActions({ campaign }: { campaign: Pick<Campaign, 'id' | 'con
 
       {mode === 'cancel' && campaign.contractAddress ? (
         <div className="space-y-3 rounded-md bg-danger-soft p-4">
-          <p className="text-base text-ink">Cancel this campaign on chain? This can&apos;t be undone. Contributors to unapproved milestones get refunds; approved milestones can still be claimed.</p>
+          <p className="text-base text-ink">Cancel this campaign on chain? This can&apos;t be undone. Givers to unapproved milestones get refunds; approved milestones can still be claimed.</p>
           {!session ? <p className="text-sm text-ink-2">Connect your wallet first. Your admin key for this campaign must be on this device.</p> : null}
           <div className="flex gap-2">
             <Button

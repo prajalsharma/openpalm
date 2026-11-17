@@ -1,21 +1,36 @@
+/* eslint-disable @next/next/no-img-element -- brand SVGs are served as-is; next/image would rasterise or require dangerouslyAllowSVG. */
 import { cn } from '@/lib/ui/cn';
 
-/** Mark: a coin held in an open cupped hand. Simple geometry, one colour. */
-export function LogoMark({ className }: { className?: string }) {
+// Official assets (docs/BRAND.md). Both themes are rendered; CSS shows one.
+// Sized by height only. Never retype the wordmark.
+const LOGO_RATIO = 215.6 / 56;
+
+/** Horizontal logo. `height` in px (brand minimum 20). */
+export function Logo({ height = 28, className }: { height?: number; className?: string }) {
+  const width = Math.round(height * LOGO_RATIO);
+  const common = { width, height, style: { height, width: 'auto' } } as const;
   return (
-    <svg viewBox="0 0 32 32" className={cn('size-7', className)} aria-hidden>
-      <rect width="32" height="32" rx="8" fill="var(--accent)" />
-      <circle cx="16" cy="12.5" r="4.25" fill="var(--on-accent)" />
-      <path d="M7.5 17.5c2.2 4.4 5.2 6.5 8.5 6.5s6.3-2.1 8.5-6.5" fill="none" stroke="var(--on-accent)" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
+    <span className={cn('inline-flex shrink-0 items-center', className)}>
+      <img src="/brand/openpalm-logo-light.svg" alt="OpenPalm" {...common} className="theme-light-only" />
+      <img src="/brand/openpalm-logo-dark.svg" alt="OpenPalm" {...common} className="theme-dark-only" />
+    </span>
   );
 }
 
-export function Logo({ className }: { className?: string }) {
+/** Symbol only: tight spaces and empty image slots (brand minimum 24px). Decorative unless `label` is given. */
+export function LogoSymbol({ size = 32, className, label, onDark }: { size?: number; className?: string; label?: string; onDark?: boolean }) {
+  const common = { width: size, height: size, alt: label ?? '', 'aria-hidden': label ? undefined : true } as const;
+  // On a Deep Forest or Dark Surface panel the dark-theme asset is correct in both themes.
+  if (onDark)
+    return (
+      <span className={cn('inline-flex shrink-0', className)}>
+        <img src="/brand/openpalm-symbol-dark.svg" {...common} />
+      </span>
+    );
   return (
-    <span className={cn('inline-flex items-center gap-2 text-md font-semibold tracking-tight text-ink', className)}>
-      <LogoMark />
-      OpenPalm
+    <span className={cn('inline-flex shrink-0', className)}>
+      <img src="/brand/openpalm-symbol-light.svg" {...common} className="theme-light-only" />
+      <img src="/brand/openpalm-symbol-dark.svg" {...common} className="theme-dark-only" />
     </span>
   );
 }

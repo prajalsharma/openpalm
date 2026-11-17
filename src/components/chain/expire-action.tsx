@@ -21,7 +21,7 @@ export function ExpireAction({ state, campaignId, onDone }: { state: CampaignOnC
   const tx = useTx<TxRef>();
   if (!canExpire(state) && tx.state.phase !== 'done') return null;
   if (tx.state.phase === 'done')
-    return <Notice tone="success" role="status">Funds unlocked. Approved milestones can be claimed; contributors can refund the rest.</Notice>;
+    return <Notice tone="success" role="status">Funds unlocked. Approved milestones can be claimed; givers can refund the rest.</Notice>;
   return (
     <Notice tone="pending" title={`The review deadline passed on ${formatDate(state.reviewDeadline * 1000)}.`}>
       Work stalled, so anyone can unlock the escrow. Approved milestones stay claimable by their recipients; everything else becomes refundable.

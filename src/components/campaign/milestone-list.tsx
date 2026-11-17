@@ -59,7 +59,7 @@ function MilestoneRow({
       </span>
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="text-md font-semibold text-ink">
+          <h3 className="text-md font-semibold">
             <span className="sr-only">Milestone {milestone.position + 1}: </span>
             {milestone.title}
           </h3>

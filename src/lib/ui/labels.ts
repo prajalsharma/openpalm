@@ -1,7 +1,8 @@
 import type { CampaignCategory, CampaignAppStatus, VerificationStatus } from '@/types/domain';
 import type { CampaignStatusName, CircuitName, MilestoneStatusName, TxStage } from '@/lib/chain/types';
+import type { OfferStatus } from '@/types/offers';
 
-export type Tone = 'neutral' | 'accent' | 'pending' | 'danger' | 'muted';
+export type Tone = 'neutral' | 'accent' | 'verified' | 'pending' | 'danger' | 'muted';
 
 export const CATEGORIES: { value: CampaignCategory; label: string; blurb: string }[] = [
   { value: 'medical', label: 'Medical', blurb: 'Treatment, surgery and recovery costs' },
@@ -16,9 +17,9 @@ export function categoryLabel(c: CampaignCategory): string {
 
 export const CAMPAIGN_STATUS: Record<CampaignStatusName, { label: string; tone: Tone }> = {
   FUNDING: { label: 'Raising funds', tone: 'accent' },
-  FUNDED: { label: 'Fully funded', tone: 'accent' },
+  FUNDED: { label: 'Fully funded', tone: 'verified' },
   IN_PROGRESS: { label: 'Milestones underway', tone: 'accent' },
-  COMPLETED: { label: 'Completed', tone: 'neutral' },
+  COMPLETED: { label: 'Completed', tone: 'verified' },
   FAILED_REFUNDABLE: { label: 'Target missed, refunds open', tone: 'danger' },
   CANCELLED: { label: 'Cancelled, refunds open', tone: 'danger' },
 };
@@ -26,9 +27,9 @@ export const CAMPAIGN_STATUS: Record<CampaignStatusName, { label: string; tone: 
 export const MILESTONE_STATUS: Record<MilestoneStatusName, { label: string; tone: Tone }> = {
   LOCKED: { label: 'Locked', tone: 'muted' },
   EVIDENCE_SUBMITTED: { label: 'In review', tone: 'pending' },
-  APPROVED: { label: 'Approved', tone: 'accent' },
+  APPROVED: { label: 'Approved', tone: 'verified' },
   REJECTED: { label: 'Evidence rejected', tone: 'danger' },
-  RELEASED: { label: 'Released', tone: 'accent' },
+  RELEASED: { label: 'Released', tone: 'verified' },
 };
 
 export const APP_STATUS: Record<CampaignAppStatus, { label: string; tone: Tone }> = {
@@ -37,13 +38,13 @@ export const APP_STATUS: Record<CampaignAppStatus, { label: string; tone: Tone }
   changes_requested: { label: 'Changes requested', tone: 'pending' },
   approved: { label: 'Approved, keys pending', tone: 'pending' },
   ready_to_deploy: { label: 'Ready to deploy', tone: 'pending' },
-  live: { label: 'Live', tone: 'accent' },
+  live: { label: 'Live', tone: 'verified' },
   rejected: { label: 'Rejected', tone: 'danger' },
   suspended: { label: 'Suspended', tone: 'danger' },
 };
 
 export const VERIFICATION: Record<VerificationStatus, { label: string; tone: Tone }> = {
-  verified: { label: 'Verified organizer', tone: 'accent' },
+  verified: { label: 'Verified organiser', tone: 'verified' },
   pending: { label: 'Verification pending', tone: 'pending' },
   unverified: { label: 'Not verified', tone: 'muted' },
   rejected: { label: 'Verification declined', tone: 'danger' },
@@ -68,9 +69,9 @@ export const TX_STAGE_HINT: Record<TxStage, string> = {
 };
 
 export const CIRCUIT_LABEL: Record<CircuitName | string, string> = {
-  deploy: 'Escrow deployed',
+  deploy: 'Contract deployed',
   mint: 'Test tokens minted',
-  submitContribution: 'Contribution',
+  submitContribution: 'Gift',
   finalizeFunding: 'Funding finalized',
   submitMilestoneEvidence: 'Evidence committed',
   approveMilestone: 'Reviewer approved',
@@ -83,9 +84,32 @@ export const CIRCUIT_LABEL: Record<CircuitName | string, string> = {
 };
 
 export const NETWORK_LABEL: Record<string, string> = {
-  undeployed: 'Local devnet',
-  preview: 'Midnight Preview',
-  preprod: 'Midnight Preprod',
+  undeployed: 'Local test network',
+  preview: 'Preview test network',
+  preprod: 'Pre-production test network',
 };
 
 export const MILESTONE_NAMES = ['First milestone', 'Second milestone', 'Third milestone'] as const;
+
+/** Offer File pledge status. Status colours are used only here and in campaign/milestone states. */
+export const OFFER_STATUS: Record<OfferStatus, { label: string; tone: Tone; hint: string }> = {
+  RECEIVED: { label: 'Received', tone: 'muted', hint: 'The offer board has the pledge and is checking it.' },
+  DECODING: { label: 'Checking', tone: 'muted', hint: 'The offer board is reading the pledge.' },
+  VERIFYING: { label: 'Checking', tone: 'muted', hint: 'The offer board is checking the proof.' },
+  ROOT_PENDING: { label: 'Waiting for the chain', tone: 'pending', hint: 'The pledge cites a chain state the network has not confirmed yet.' },
+  LIVE: { label: 'Live', tone: 'accent', hint: 'Backed by an unspent coin. It can settle.' },
+  SETTLEMENT_PENDING: { label: 'Settling', tone: 'pending', hint: 'Included in a settlement that is being confirmed.' },
+  SETTLED: { label: 'Settled', tone: 'verified', hint: 'Settled on chain. The funds moved to the campaign.' },
+  CONSUMED: { label: 'Ended', tone: 'muted', hint: 'Its coin was spent elsewhere, so this pledge ended on its own.' },
+  EXPIRED: { label: 'Expired', tone: 'muted', hint: 'The chain state it cites is too old to settle.' },
+  INVALID: { label: 'Invalid', tone: 'danger', hint: 'The pledge failed a check and can never settle.' },
+  REJECTED: { label: 'Rejected', tone: 'danger', hint: 'The offer board refused this pledge.' },
+};
+
+/** The four pledge figures, each with its one-line plain definition. Order is fixed everywhere. */
+export const PLEDGE_FIGURES = [
+  { key: 'grossPledged', label: 'Gross pledged', def: 'Every open pledge added up. Funds pledged to several causes count once per pledge.' },
+  { key: 'uniqueBacking', label: 'Unique backing', def: 'What can actually arrive. Each backing coin is counted once.' },
+  { key: 'overlapping', label: 'Overlapping', def: 'Part of unique backing also pledged to other campaigns. It may settle there first.' },
+  { key: 'settled', label: 'Settled', def: 'Read from the chain. Money that has already moved to the campaign.' },
+] as const;

@@ -25,7 +25,7 @@ export function ApplicationActions({ campaignId, organizerId, reviewers }: { cam
   async function decide(decision: Decision) {
     setError(null);
     if (decision === 'approve' && !distinct) return setError('Pick three different reviewers.');
-    if (decision !== 'approve' && !note.trim()) return setError('Add a note so the organizer knows why.');
+    if (decision !== 'approve' && !note.trim()) return setError('Add a note so the organiser knows why.');
     setBusy(decision);
     const r = await apiFetch(`/api/campaigns/${campaignId}/review`, {
       method: 'POST',
@@ -41,7 +41,7 @@ export function ApplicationActions({ campaignId, organizerId, reviewers }: { cam
       <fieldset>
         <legend className="text-sm font-medium text-ink">Reviewers</legend>
         {pool.length < 3 ? (
-          <p className="mt-1 text-sm text-pending-ink">You need at least three reviewer accounts (other than the organizer). Set roles in the Organizers tab.</p>
+          <p className="mt-1 text-sm text-pending-ink">You need at least three reviewer accounts (other than the organiser). Set roles in the Organisers tab.</p>
         ) : null}
         <div className="mt-2 grid gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((slot) => (
@@ -63,7 +63,7 @@ export function ApplicationActions({ campaignId, organizerId, reviewers }: { cam
           ))}
         </div>
       </fieldset>
-      <Field id={`${id}-note`} label="Note to organizer" hint="Required when you reject or request changes.">
+      <Field id={`${id}-note`} label="Note to organiser" hint="Required when you reject or request changes.">
         <Textarea id={`${id}-note`} aria-describedby={`${id}-note-hint`} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       {error ? <Notice tone="danger" role="alert">{error}</Notice> : null}
