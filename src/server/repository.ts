@@ -104,7 +104,8 @@ class SupabaseRepository implements OpenPalmRepository {
   private async bundle(row: CampaignRow): Promise<CampaignBundle> {
     const db = await this.db();
     const [ms, rv, ev, tx] = await Promise.all([
-      db.from('milestones').select(MILESTONE_COLUMNS).eq('campaign_id', row.id).order('position'),
+      // Masked view (0007): beneficiary details withheld on sensitive campaigns unless reviewer/admin.
+      db.from('milestones_public').select(MILESTONE_COLUMNS).eq('campaign_id', row.id).order('position'),
       db.from('reviewer_assignments_public').select(REVIEWER_PUBLIC_COLUMNS).eq('campaign_id', row.id).order('slot'),
       db
         .from('evidence_public')

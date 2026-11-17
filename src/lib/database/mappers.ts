@@ -43,8 +43,12 @@ export function toProfile(r: ProfileRow): Profile {
   };
 }
 
+/** Always sets the 0007 flags (isDemo, sensitiveBeneficiary, sourceUrls). */
 export function toCampaign(r: CampaignRow): Campaign {
   return {
+    isDemo: r.is_demo ?? false,
+    sensitiveBeneficiary: r.sensitive_beneficiary ?? false,
+    sourceUrls: Array.isArray(r.source_urls) ? r.source_urls : [],
     id: r.id,
     slug: r.slug,
     title: r.title,

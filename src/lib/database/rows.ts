@@ -49,6 +49,10 @@ export interface CampaignRow {
   admin_profile_id: string | null;
   featured: boolean;
   created_at: string;
+  /** 0007: optional so pre-0007 fixtures still map. */
+  is_demo?: boolean;
+  sensitive_beneficiary?: boolean;
+  source_urls?: string[] | null;
 }
 
 export interface MilestoneRow {

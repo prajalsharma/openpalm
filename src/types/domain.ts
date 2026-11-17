@@ -63,6 +63,12 @@ export interface CampaignDraft {
 
 export interface Campaign {
   id: string;
+  /** test-network demonstration, never a real appeal (set server-side only) */
+  isDemo?: boolean;
+  /** beneficiary details and evidence are reviewer/admin-only */
+  sensitiveBeneficiary?: boolean;
+  /** public sources for the facts in the description (https, max 10) */
+  sourceUrls?: string[];
   slug: string;
   title: string;
   category: CampaignCategory;

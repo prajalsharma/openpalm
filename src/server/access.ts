@@ -10,6 +10,8 @@ export interface CampaignAccess {
   isReviewer: boolean;
   reviewerSlot: 0 | 1 | 2 | null;
   isBeneficiary: boolean;
+  /** campaigns.sensitive_beneficiary (0007). */
+  isSensitive: boolean;
 }
 
 export async function getCampaignAccess(
@@ -18,7 +20,7 @@ export async function getCampaignAccess(
   userId: string,
   role: string,
 ): Promise<CampaignAccess> {
-  const [rev, ben] = await Promise.all([
+  const [rev, ben, cam] = await Promise.all([
     admin
       .from('reviewers')
       .select('slot')
@@ -27,7 +29,9 @@ export async function getCampaignAccess(
       .neq('status', 'removed')
       .maybeSingle(),
     admin.from('milestones').select('id').eq('campaign_id', campaign.id).eq('beneficiary_profile_id', userId).limit(1),
+    admin.from('campaigns').select('sensitive_beneficiary').eq('id', campaign.id).maybeSingle(),
   ]);
+  if (cam.error) dbError('campaign flags', cam.error);
   if (rev.error) dbError('reviewer access', rev.error);
   if (ben.error) dbError('beneficiary access', ben.error);
   const s = rev.data?.slot as number | undefined;
@@ -37,12 +41,16 @@ export async function getCampaignAccess(
     isReviewer: s !== undefined,
     reviewerSlot: s === 0 || s === 1 || s === 2 ? s : null,
     isBeneficiary: (ben.data?.length ?? 0) > 0,
+    isSensitive: Boolean((cam.data as { sensitive_beneficiary?: boolean } | null)?.sensitive_beneficiary),
   };
 }
 
-/** Organizer, assigned (non-removed) reviewer or admin. */
+/**
+ * Organizer, assigned (non-removed) reviewer or admin — on sensitive-beneficiary
+ * campaigns too (mirrors SQL can_access_evidence, 0009). Everyone else: never.
+ */
 export function canAccessEvidence(a: CampaignAccess): boolean {
-  return a.isAdmin || a.isOrganizer || a.isReviewer;
+  return a.isAdmin || a.isReviewer || a.isOrganizer;
 }
 
 export async function getUserRole(admin: SupabaseClient, userId: string): Promise<string | null> {

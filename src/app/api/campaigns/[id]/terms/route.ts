@@ -1,5 +1,8 @@
+// GET   /api/campaigns/[id]/terms — public, rate-limited: the terms AS STORED ON
+//       CHAIN (read from the registry), bigints as decimal strings. [id] = uuid or
+//       chain campaign id. 404 NOT_REGISTERED until the campaign is registered.
 // PATCH /api/campaigns/[id]/terms — pledge terms for the registry.
-// Organizer while draft/changes_requested; admin until the campaign is registered.
+//       Organizer while draft/changes_requested; admin until the campaign is registered.
 import { CAMPAIGN_COLUMNS } from '@/lib/database/columns';
 import { toCampaign } from '@/lib/database/mappers';
 import type { CampaignRow } from '@/lib/database/rows';
@@ -7,12 +10,39 @@ import { CAMPAIGN_TERMS_COLUMNS, type CampaignTermsRow } from '@/lib/offer-index
 import { requireAdminClient, requireUser } from '@/server/auth';
 import { audit, loadCampaignRow } from '@/server/campaigns';
 import { HttpError, dbError, jsonResponse, parseJsonBody, parseParam, route } from '@/server/http';
-import { pledgeTermsSchema, uuid } from '@/server/schemas';
+import { getRegistryReader } from '@/lib/offer-indexer/seams';
+import { PUBLIC_HEADERS, publicPreflight, publicService, resolveCampaignId } from '@/server/offers-http';
+import { campaignRef, pledgeTermsSchema, uuid } from '@/server/schemas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ id: string }> };
+
+export const OPTIONS = () => publicPreflight();
+
+export const GET = route(async (req: Request, ctx: Ctx) => {
+  const { admin } = publicService(req);
+  const ref = parseParam((await ctx.params).id, campaignRef, 'Campaign');
+  const id = await resolveCampaignId(admin, ref, { requirePublic: true });
+  const { data, error } = await admin.from('campaigns').select(`${CAMPAIGN_TERMS_COLUMNS},is_demo`).eq('id', id).maybeSingle();
+  if (error) dbError('terms read', error);
+  const row = data as unknown as (CampaignTermsRow & { is_demo?: boolean }) | null;
+  if (!row) throw new HttpError(404, 'NOT_FOUND', 'Campaign not found.');
+  const notRegistered = new HttpError(404, 'NOT_REGISTERED', 'This campaign is not registered on chain yet, so pledges cannot open.');
+  if (!row.registry_address) throw notRegistered;
+  const reader = await getRegistryReader();
+  if (!reader) throw new HttpError(503, 'SEAM_UNAVAILABLE', 'The registry reader is not available on this server yet.');
+  const r = await reader.readCampaignTerms(row.registry_address, row.chain_campaign_id);
+  if (!r.ok) {
+    if (r.error.code === 'NOT_FOUND') throw notRegistered;
+    throw new HttpError(503, 'CHAIN_UNAVAILABLE', r.error.message || 'Could not read the registry.');
+  }
+  return jsonResponse(
+    { campaignId: id, chainCampaignId: row.chain_campaign_id, isDemo: row.is_demo ?? false, source: 'registry', terms: r.value },
+    { headers: PUBLIC_HEADERS },
+  );
+});
 
 export const PATCH = route(async (req: Request, ctx: Ctx) => {
   const id = parseParam((await ctx.params).id, uuid, 'Campaign');
