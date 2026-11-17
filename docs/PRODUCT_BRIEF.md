@@ -4,6 +4,8 @@
 
 Tagline: **Private giving. Public proof.**
 
+Positioning (after USE_CASE_AUDIT.md): **Proof for every cause. Privacy where it protects people.** For mainstream relief the reasons are proof, scam resistance and shared liquidity; privacy is default and costless. Privacy is essential for donors to dangerous causes and for sensitive beneficiaries (reviewer-only evidence).
+
 ## 1. The decision we are building on
 
 Feedback from the Midnight team (Jay Albert, Midnight Network, DM with the owner):
