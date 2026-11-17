@@ -1,187 +1,164 @@
-import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { Campaign } from '@/types/domain';
 import { Container } from '@/components/ui/container';
 import { ButtonLink } from '@/components/ui/button';
-import { CampaignCard, CampaignGrid, FeaturedCampaign } from '@/components/campaign/campaign-card';
-import { EmptyState } from '@/components/ui/empty';
 import { LogoSymbol } from '@/components/site/logo';
-import { CATEGORIES } from '@/lib/ui/labels';
+import { Reveal } from '@/components/motion/reveal';
+import { Highlight } from '@/components/motion/highlight';
 import { PledgeFlow } from './pledge-flow';
-import { WhoSeesWhat } from '@/components/campaign/who-sees-what';
+import { HeroParallax } from './hero-parallax';
+import { ProblemChapters } from './problem-chapters';
+import { BreachCompare, BreachEvidence } from './breach-compare';
+import { DonorReviewer } from './donor-reviewer';
+import { HowItWorks } from './how-it-works';
+import { TrustBand } from './trust-band';
+import { CampaignShowcase } from './campaign-showcase';
 
-export function HomeView({ lead, rest, total }: { lead: Campaign | null; rest: Campaign[]; total: number }) {
+/*
+ * Home, told as a story (docs/design/MOTION_REFERENCES.md has the per-section references):
+ *   hero            proof first, privacy second; the shared-pledge scene plays once
+ *   the problem     six real cases with sources, each answered (sticky stage)
+ *   breach          what a leak would expose: typical platform vs OpenPalm
+ *   who sees what   a sensitive campaign, donor view vs reviewer view
+ *   how it works    the hero scene, step by step (pinned on desktop)
+ *   why it holds up the four rules, icons drawn on view
+ *   causes          the three demonstrations
+ *   close           Deep Forest band, tagline in Sage
+ */
+export function HomeView({ campaigns }: { campaigns: Campaign[] }) {
   return (
-    <>
+    <div className="ends-on-band overflow-x-clip">
       <HomeHero />
-      <Rules />
-
-      {lead ? (
-        <section aria-labelledby="featured" className="border-t border-line">
-          <Container className="py-16 sm:py-20">
-            <h2 id="featured" className="sr-only">Featured campaign</h2>
-            <FeaturedCampaign campaign={lead} />
-          </Container>
-        </section>
-      ) : null}
-
-      <section aria-labelledby="recent" className="border-t border-line">
-        <Container className="py-16 sm:py-20">
-          <div className="mb-10 flex items-baseline justify-between gap-4">
-            <h2 id="recent" className="text-xl font-semibold">Causes open for pledges</h2>
-            {total > 0 ? (
-              <Link href="/explore?sort=newest" className="inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-accent-ink underline-offset-4 hover:underline">
-                See all <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            ) : null}
-          </div>
-          {rest.length ? (
-            <CampaignGrid>
-              {rest.map((c) => (
-                <CampaignCard key={c.id} campaign={c} />
-              ))}
-            </CampaignGrid>
-          ) : (
-            <EmptyState title={lead ? 'No other campaigns yet' : 'No campaigns are open yet'} action={<ButtonLink href="/create">Start a campaign</ButtonLink>}>
-              Campaigns appear here after an admin checks the organiser and three named reviewers sign off on publication.
-            </EmptyState>
-          )}
-        </Container>
-      </section>
-
+      <ProblemChapters />
+      <Breach />
+      <SeesWhat />
       <HowItWorks />
-      <PrivacyLine />
-      <Causes />
-    </>
+      <TrustBand
+        intro={
+          <Reveal>
+            <h2 id="holds" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-tight font-semibold">
+              Why it holds up
+            </h2>
+            <p className="mt-4 max-w-sm text-base text-ink-2">Four rules, enforced by the contract rather than by our good intentions.</p>
+          </Reveal>
+        }
+      />
+      <CampaignShowcase campaigns={campaigns} />
+      <ClosingBand />
+    </div>
   );
 }
 
-const RULES: { title: string; body: string }[] = [
-  { title: 'Nothing moves until it is earned.', body: 'Funds settle only when three named reviewers attest and the target is met. A copycat appeal has nothing to collect.' },
-  { title: 'Your money stays in your wallet.', body: 'A pledge is a signed promise, not a transfer. Spend the money elsewhere and the pledge ends on its own.' },
-  { title: 'Pledging costs you nothing.', body: 'No fee to pledge. The campaign pays the network fee when it settles.' },
-  { title: 'Anyone can check the totals.', body: 'Verify pages read straight from the chain. No wallet, no account, no trust in us required.' },
-];
-
+/*
+ * Hero entrance (CSS, runs before hydration):
+ *     60ms  line 1 rises out of its mask        (700ms, ease-calm)
+ *    140ms  line 2
+ *    280ms  paragraph fades in, blur 4px -> 0  (600ms)
+ *    360ms  actions
+ *      0ms  scene plays its 2.4s one-shot story
+ */
 export function HomeHero() {
   return (
-    <Container className="pb-20 pt-10 sm:pb-24 sm:pt-16">
-      <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
-        <div className="rise">
-          <h1 className="text-[2.25rem] leading-[1.06] font-semibold sm:text-[3rem] lg:text-[3.25rem]">
-            <span className="block">Proof for every cause.</span>
-            <span className="block text-accent-ink">Privacy where it protects people.</span>
-          </h1>
-          <p className="max-w-xl pt-6 text-md text-ink-2 sm:text-lg sm:leading-8">
-            Nothing moves until named reviewers attest and the target is met. Until then your money stays in your wallet, and no donor list exists.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-8">
-            <ButtonLink href="/explore" size="lg">
-              Discover causes
-            </ButtonLink>
-            <ButtonLink href="/verify" size="lg" variant="secondary">
-              Verify a campaign
-            </ButtonLink>
+    <section aria-labelledby="hero-h" className="relative">
+      <Container className="pt-12 pb-24 sm:pt-20 sm:pb-28 lg:pt-24 lg:pb-32">
+        <div className="grid items-center gap-14 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-16">
+          <div>
+            <h1 id="hero-h" className="text-[clamp(2.4rem,4.5vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.035em]">
+              <span className="mask-line" style={{ ['--i' as string]: 0 }}>
+                <span>Proof for every cause.</span>
+              </span>
+              <span className="mask-line text-accent-ink" style={{ ['--i' as string]: 1 }}>
+                <span>Privacy where it protects people.</span>
+              </span>
+            </h1>
+            <p className="fade-in max-w-xl pt-7 text-md text-ink-2 sm:text-lg sm:leading-8" style={{ ['--i' as string]: 1 }}>
+              Nothing moves until named reviewers attest and the target is met. Until then your money stays in your wallet, and no donor list exists.
+            </p>
+            <div className="fade-in flex flex-wrap gap-3 pt-9" style={{ ['--i' as string]: 2 }}>
+              <ButtonLink href="/explore" size="lg" className="group pr-2.5">
+                Discover causes
+                <span className="btn-orb" aria-hidden>
+                  <ArrowRight />
+                </span>
+              </ButtonLink>
+              <ButtonLink href="/verify" size="lg" variant="secondary">
+                Verify a campaign
+              </ButtonLink>
+            </div>
           </div>
+          <HeroParallax className="fade-in">
+            <PledgeFlow />
+          </HeroParallax>
         </div>
-        <PledgeFlow className="enter" />
+      </Container>
+    </section>
+  );
+}
+
+function Breach() {
+  return (
+    <section aria-labelledby="breach-h" className="border-b border-line">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-12 px-4 py-24 sm:px-6 sm:py-32 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16 lg:px-8">
+        <Reveal>
+          <h2 id="breach-h" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-tight font-semibold">
+            What a breach would expose
+          </h2>
+          <p className="mt-4 max-w-md text-base text-ink-2">
+            Every platform gets breached or asked for its records sooner or later. What matters is what it kept. Flip the switch.
+          </p>
+          <BreachEvidence className="mt-10 max-w-md" />
+        </Reveal>
+        <Reveal variant="scale">
+          <BreachCompare />
+        </Reveal>
       </div>
-    </Container>
-  );
-}
-
-function Rules() {
-  return (
-    <section aria-labelledby="rules" className="brand-panel">
-      <Container className="py-20 sm:py-24">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)] lg:gap-20">
-          <div className="reveal">
-            <LogoSymbol size={36} onDark />
-            <h2 id="rules" className="mt-6 max-w-[16ch] text-xl font-semibold text-on-brand-surface sm:text-2xl">Why a copycat appeal can&apos;t collect</h2>
-            <p className="mt-4 max-w-sm text-base text-on-brand-surface/75">Scams follow every disaster. Here there is nothing to take until the right people sign and the goal is real.</p>
-          </div>
-          <ol className="reveal-stagger grid gap-x-12 gap-y-10 sm:grid-cols-2">
-            {RULES.map((r, i) => (
-              <li key={r.title} className="border-t border-on-brand-surface/15 pt-6">
-                <span aria-hidden className="figure text-sm font-semibold text-sage">{String(i + 1).padStart(2, '0')}</span>
-                <h3 className="mt-3 text-md font-semibold text-on-brand-surface">{r.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-on-brand-surface/75">{r.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </Container>
     </section>
   );
 }
 
-const STEPS: { title: string; body: string }[] = [
-  { title: 'Pledge', body: 'You sign a pledge for an amount in tUSD. The money stays in your wallet and your name is not attached.' },
-  { title: 'Back more than one cause', body: 'The same funds can be pledged to several campaigns. Whichever settles first uses them, and the other pledges end on their own.' },
-  { title: 'Settle', body: 'When the target is met and reviewers have attested, one public transaction moves the pledged funds to the campaign.' },
-  { title: 'Prove it', body: 'Settled totals, reviewer attestations and evidence fingerprints are on chain for anyone to check.' },
-];
-
-function HowItWorks() {
+function SeesWhat() {
   return (
-    <section id="how-it-works" aria-labelledby="how" className="scroll-mt-20 border-t border-line bg-surface">
-      <Container className="py-20 sm:py-24">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-20">
-          <div className="reveal">
-            <h2 id="how" className="text-xl font-semibold sm:text-2xl">How a pledge works</h2>
-            <p className="mt-4 max-w-sm text-base text-ink-2">A pledge is a signed promise, not a transfer. Nothing leaves your wallet until the campaign settles.</p>
-          </div>
-          <ol className="reveal-stagger border-t border-line">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 border-b border-line py-6 sm:grid-cols-[3rem_14rem_minmax(0,1fr)] sm:gap-x-6">
-                <span aria-hidden className="pt-0.5 text-sm font-semibold text-accent-ink">{String(i + 1).padStart(2, '0')}</span>
-                <h3 className="text-md font-semibold">{s.title}</h3>
-                <p className="col-start-2 mt-1 text-base text-ink-2 sm:col-start-3 sm:mt-0">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </Container>
-    </section>
-  );
-}
-
-function PrivacyLine() {
-  return (
-    <section id="privacy" aria-labelledby="privacy-h" className="scroll-mt-20 border-t border-line">
-      <Container className="py-20 sm:py-24">
-        <div className="reveal max-w-2xl">
-          <h2 id="privacy-h" className="text-xl font-semibold sm:text-2xl">Who sees what</h2>
+    <section id="privacy" aria-labelledby="sees-h" className="scroll-mt-20">
+      <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-6 sm:py-32 lg:px-8">
+        <Reveal className="max-w-2xl">
+          <h2 id="sees-h" className="text-[clamp(1.75rem,3vw,2.5rem)] leading-tight font-semibold">
+            Donors know it was checked, not who it helps.
+          </h2>
           <p className="mt-4 text-base text-ink-2">
-            Privacy is on for every giver at no cost. It matters most for people giving to causes that are dangerous to support, and for beneficiaries whose need is sensitive.
+            For a sensitive campaign, such as a fund to help someone leave an abusive home, the evidence stays with three named reviewers. Donors and the public see their attestations and a fingerprint of each file. Nobody can follow the person through campaign updates.
           </p>
-        </div>
-        <WhoSeesWhat className="mt-12" />
-      </Container>
+        </Reveal>
+        <Reveal className="mt-12">
+          <DonorReviewer />
+        </Reveal>
+      </div>
     </section>
   );
 }
 
-function Causes() {
+function ClosingBand() {
   return (
-    <section aria-labelledby="categories" className="border-t border-line">
-      <Container className="py-16 sm:py-20">
-        <h2 id="categories" className="text-lg font-semibold">Browse by cause</h2>
-        <ul className="mt-6 flex flex-wrap gap-3">
-          {CATEGORIES.map((c) => (
-            <li key={c.value}>
-              <Link
-                href={`/explore?category=${c.value}`}
-                title={c.blurb}
-                className="group inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-accent hover:text-accent-ink"
-              >
-                {c.label}
-                <ArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-accent-ink" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Container>
+    <section aria-labelledby="close-h" className="brand-panel">
+      <div className="mx-auto w-full max-w-6xl px-4 py-24 sm:px-6 sm:py-32 lg:px-8">
+        <Reveal className="max-w-3xl">
+          <LogoSymbol size={40} onDark />
+          <h2 id="close-h" className="mt-8 text-[clamp(2rem,4.4vw,3.5rem)] leading-[1.06] font-semibold text-warm">
+            Back a cause <Highlight text="without becoming a record." />
+          </h2>
+          <p className="mt-6 text-lg font-medium text-sage sm:text-xl">Private giving. Public proof.</p>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <ButtonLink href="/explore" size="lg" className="group bg-sage pr-2.5 text-dark hover:bg-warm">
+              Discover causes
+              <span className="btn-orb" aria-hidden>
+                <ArrowRight />
+              </span>
+            </ButtonLink>
+            <ButtonLink href="/create" size="lg" variant="secondary" className="border-sage/60 text-warm hover:border-sage hover:bg-warm/10">
+              Start a campaign
+            </ButtonLink>
+          </div>
+        </Reveal>
+      </div>
     </section>
   );
 }

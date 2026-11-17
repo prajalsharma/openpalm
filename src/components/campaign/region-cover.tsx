@@ -40,6 +40,19 @@ function contour(cx: number, cy: number, r: number, phases: number[], amp: numbe
   return `${d}Z`;
 }
 
+/** Contour rings for a seed, in a 600x300 box. Shared by covers and the home hero backdrop. */
+export function contourRings(seed: string, count = 11) {
+  const r = rng(hash(seed));
+  const cx = 180 + r() * 240;
+  const cy = 90 + r() * 140;
+  const phases = [r() * 6.28, r() * 6.28, r() * 6.28];
+  return {
+    cx,
+    cy,
+    rings: Array.from({ length: count }, (_, i) => contour(cx, cy, 14 + i * 19, phases.map((p) => p + i * 0.18), 7 + i * 1.4)),
+  };
+}
+
 export function RegionCover({
   seed,
   region,
@@ -65,7 +78,7 @@ export function RegionCover({
 
   return (
     <div className={cn('brand-panel relative h-full w-full', className)} style={style}>
-      <svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden>
+      <svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" className="cover-contours absolute -inset-2 h-[calc(100%+1rem)] w-[calc(100%+1rem)]" aria-hidden>
         <g fill="none" stroke="var(--sage)" strokeWidth="1" vectorEffect="non-scaling-stroke">
           {rings.map((d, i) => (
             <path key={i} d={d} opacity={i % 4 === 3 ? 0.5 : 0.22} />
