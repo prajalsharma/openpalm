@@ -39,6 +39,18 @@ export function SiteFooter() {
           <Logo size="footer" />
           <p className="mt-4 text-base font-medium text-accent-ink">Private giving. Public proof.</p>
           <p className="mt-3 text-sm text-ink-3">Running on a test network. {TUSD_DISCLAIMER}</p>
+          <p className="mt-2 text-sm text-ink-3">
+            Built on{' '}
+            <a
+              href="https://midnight.network"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink-1 hover:decoration-current"
+            >
+              Midnight Network
+            </a>
+            .
+          </p>
         </div>
         {COLS.map((c) => (
           <nav key={c.label} aria-label={c.label} className="flex flex-col gap-3 text-sm">

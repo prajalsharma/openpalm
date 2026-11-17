@@ -26,6 +26,22 @@ export function HowItWorks() {
   const [stage, setStage] = useState<FlowStage>(1);
   const section = useRef<HTMLElement>(null);
   const rail = useRef<HTMLSpanElement>(null);
+  const railBox = useRef<HTMLDivElement>(null);
+
+  // Keep the rail ending at the last circle's centre (1.5625rem below the last step's top) at any height.
+  useEffect(() => {
+    const box = railBox.current;
+    const last = stepEls.current[STEPS.length - 1];
+    if (!box || !last) return;
+    const fit = () => {
+      const centre = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5625;
+      box.style.setProperty('--rail-end', `${Math.max(0, last.offsetHeight - centre)}px`);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(last);
+    return () => ro.disconnect();
+  }, []);
   const stepEls = useRef<(HTMLLIElement | null)[]>([]);
 
   // Natural-scroll mode: middle-of-viewport step is active.
@@ -106,12 +122,13 @@ export function HowItWorks() {
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2">
-          <div className="relative">
-            <span aria-hidden className="absolute top-0 bottom-0 left-[0.6875rem] hidden w-px bg-line lg:block" />
+          <div ref={railBox} className="relative" style={{ ['--rail-end' as string]: '1.5625rem' }}>
+            {/* Rail runs from the centre of circle 1 to the centre of the last circle, behind the circles. */}
+            <span aria-hidden className="absolute top-[1.5625rem] bottom-[var(--rail-end)] left-[0.6875rem] hidden w-px bg-line lg:block" />
             <span
               ref={rail}
               aria-hidden
-              className="absolute top-0 bottom-0 left-[0.6875rem] hidden w-px origin-top bg-accent lg:block"
+              className="absolute top-[1.5625rem] bottom-[var(--rail-end)] left-[0.6875rem] hidden w-px origin-top bg-accent lg:block"
               style={{ transform: 'scaleY(var(--p, 0))' }}
             />
             <ol className="space-y-2 lg:space-y-1">
@@ -126,20 +143,19 @@ export function HowItWorks() {
                     data-step={i}
                     aria-current={on ? 'step' : undefined}
                     className={cn(
-                      'relative grid grid-cols-[1.375rem_minmax(0,1fr)] gap-x-4 py-3 transition-opacity duration-[260ms] ease-[var(--ease-out)] max-lg:min-h-[40vh] max-lg:content-center',
-                      on ? 'opacity-100' : 'opacity-45',
+                      'relative grid grid-cols-[1.375rem_minmax(0,1fr)] gap-x-4 py-3 max-lg:min-h-[40vh] max-lg:content-center',
                     )}
                   >
                     <span
                       aria-hidden
                       className={cn(
                         'relative z-[1] mt-0.5 flex size-[1.375rem] items-center justify-center rounded-full text-[0.6875rem] font-bold transition-colors duration-[260ms]',
-                        on ? 'bg-accent text-on-accent' : 'bg-sunken text-ink-3 shadow-[inset_0_0_0_1px_var(--line-strong)]',
+                        on ? 'bg-accent text-on-accent' : 'bg-surface text-ink-3 shadow-[inset_0_0_0_1px_var(--line-strong)]',
                       )}
                     >
                       {i + 1}
                     </span>
-                    <div>
+                    <div className={cn('transition-opacity duration-[260ms] ease-[var(--ease-out)]', on ? 'opacity-100' : 'opacity-45')}>
                       <h3 className="text-md font-semibold">{s.title}</h3>
                       <p className="mt-1 max-w-md text-base text-ink-2">{s.body}</p>
                     </div>

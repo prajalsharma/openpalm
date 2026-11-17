@@ -74,7 +74,7 @@ export function TrustBand({ intro }: { intro: ReactNode }) {
         <div className="lg:sticky lg:top-32 lg:self-start">{intro}</div>
         <ul className="grid gap-x-12 sm:grid-cols-2">
           {RULES.map((r, i) => (
-            <li key={r.title} className={`border-t border-line py-8 ${i % 2 === 1 ? 'sm:translate-y-12' : ''}`}>
+            <li key={r.title} className="border-t border-line py-8">
               <DrawnIcon strokes={r.strokes} index={i} />
               <h3 className="mt-5 text-lg leading-snug font-semibold">{r.title}</h3>
               <p className="mt-2 text-base text-ink-2">{r.body}</p>

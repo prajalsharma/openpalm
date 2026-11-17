@@ -137,7 +137,7 @@ export default function WhyPage() {
               </ul>
             </Note>
             <Note q="Are the campaigns on OpenPalm real?">
-              Not yet. OpenPalm runs on a test network with a test token (tUSD) that has no monetary value. The three campaigns, in Nepal, Bhutan and Indonesia, are demonstrations built from real flood responses, labelled as such everywhere they appear. The contracts are not audited.
+              Not yet. OpenPalm is built on Midnight Network and today runs on its Preview test network with a test token (tUSD) that has no monetary value. The three campaigns, in Nepal, Bhutan and Indonesia, are demonstrations built from real flood responses, labelled as such everywhere they appear. The contracts are not audited.
             </Note>
           </div>
         </section>
