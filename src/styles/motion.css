@@ -1,0 +1,360 @@
+/* ───────── Site-wide motion and surface polish ─────────
+ * transform / opacity first; blur only on short entrances of small blocks.
+ * Everything here is off or static under prefers-reduced-motion (see the end of the file).
+ */
+:root {
+  /* Motion language (docs/design/MOTION_REFERENCES.md): never ease-in for UI. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* UI, entrances */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* on-screen movement */
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1); /* section reveals, stroke draws */
+  --ease-out-expo: var(--ease-out);
+  --ease-out-quart: var(--ease-out);
+  --dur-press: 160ms;
+  --dur-hover: 200ms;
+  --dur-toggle: 240ms;
+  --dur-reveal: 600ms;
+  --dur-draw: 900ms;
+  /* problem chapters: Dark Surface in light mode, Deep Forest in dark mode */
+  --story-bg: var(--dark);
+  --story-raise: color-mix(in oklab, var(--warm) 6%, var(--dark));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --story-bg: var(--deep);
+    --story-raise: color-mix(in oklab, var(--warm) 7%, var(--deep));
+  }
+}
+:root[data-theme='dark'] {
+  --story-bg: var(--deep);
+  --story-raise: color-mix(in oklab, var(--warm) 7%, var(--deep));
+}
+
+/* Anchors and focused elements land below the sticky header. */
+html {
+  scroll-padding-top: 5.5rem;
+}
+
+/* Blur-to-sharp section reveals (scroll-driven where supported; visible by default elsewhere). */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(4px);
+  }
+}
+
+/* Header: transparent over the page top, condensed glass once scrolled (set by SiteHeader). */
+.site-header {
+  background: var(--bg);
+  animation: none !important;
+  transition: background-color 300ms var(--ease-out-expo), box-shadow 300ms var(--ease-out-expo), border-color 300ms var(--ease-out-expo);
+}
+.site-header .header-row {
+  transition: transform 300ms var(--ease-out-expo);
+}
+.site-header .header-logo {
+  transform-origin: left center;
+  transition: transform 300ms var(--ease-out-expo);
+}
+.site-header[data-scrolled='true'] {
+  background: var(--header-glass);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border-color: transparent;
+  box-shadow: 0 1px 0 var(--line), 0 12px 30px -22px color-mix(in oklab, var(--deep) 45%, transparent);
+}
+.site-header[data-scrolled='true'] .header-logo {
+  transform: scale(0.92);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .site-header[data-scrolled='true'] {
+    background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Animated link underline (scaleX, from the left; retracts to the right). */
+.link-u {
+  position: relative;
+  text-decoration: none;
+}
+.link-u::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 380ms var(--ease-out-expo);
+}
+@media (hover: hover) {
+  .link-u:hover::after {
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+}
+.link-u:focus-visible::after,
+.link-u[aria-current='page']::after {
+  transform: scaleX(1);
+}
+
+/* Button-in-button trailing arrow. */
+.btn-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-right: -0.75rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, currentColor 16%, transparent);
+  transition: transform 300ms var(--ease-out-expo);
+}
+@media (hover: hover) {
+  .group:hover .btn-orb {
+    transform: translateX(2px) scale(1.06);
+  }
+}
+
+/* Campaign cards: contours drift 4px, border sage to forest, lift 2px (no cursor followers). */
+.card-hover {
+  transition: transform var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
+  border-color: color-mix(in oklab, var(--sage) 70%, transparent);
+}
+.card-hover .cover-contours {
+  transition: transform 400ms var(--ease-out);
+}
+@media (hover: hover) {
+  .card-hover:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    box-shadow: var(--shadow-lifted);
+  }
+  .card-hover:hover .cover-contours {
+    transform: translate(4px, -4px);
+  }
+}
+.card-hover:active {
+  transform: translateY(0) scale(0.99);
+}
+
+/* Lenis */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* Skeleton shimmer: a mint sweep moved by transform, not background-position. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--sunken) !important;
+  animation: none !important;
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent-soft) 80%, transparent), transparent);
+  animation: sweep 1.5s var(--ease-out-quart) infinite;
+}
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Hero heading: each line rises out of a mask on first paint (CSS, so it runs before hydration). */
+.mask-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.mask-line > span {
+  display: block;
+  animation: mask-rise 700ms var(--ease-calm) both;
+  animation-delay: calc(var(--i, 0) * 80ms + 60ms);
+}
+@keyframes mask-rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+.fade-in {
+  animation: fade-blur 600ms var(--ease-calm) both;
+  animation-delay: calc(var(--i, 0) * 80ms + 200ms);
+}
+@keyframes fade-blur {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+}
+
+/* Problem chapters (components/home/problem-chapters.tsx). Default = stacked, readable without JS. */
+.story {
+  background: var(--story-bg);
+  color: var(--on-brand-surface);
+}
+.story ::selection {
+  background: color-mix(in oklab, var(--sage) 35%, transparent);
+  color: var(--warm);
+}
+.story-rail {
+  display: none;
+}
+.story[data-mode='pinned'] .story-stage {
+  height: 100dvh;
+  display: grid;
+  align-items: center;
+}
+.story[data-mode='pinned'] .story-chapters {
+  display: grid;
+}
+.story[data-mode='pinned'] .story-chapter {
+  grid-area: 1 / 1;
+  border: 0;
+  padding: 0;
+}
+.story[data-mode='pinned'] .story-rail {
+  display: block;
+}
+.story[data-mode='pinned'] .story-inline-title {
+  display: none;
+}
+.story-rail-item {
+  transition: color 400ms var(--ease-out-expo), opacity 400ms var(--ease-out-expo);
+  opacity: 0.45;
+}
+.story-rail-item[data-active='true'] {
+  opacity: 1;
+  color: var(--warm);
+}
+.story-rail-tick {
+  transform-origin: left center;
+  transform: scaleX(0.35);
+  transition: transform 500ms var(--ease-out-expo), background-color 400ms var(--ease-out-expo);
+  background: color-mix(in oklab, var(--sage) 50%, transparent);
+}
+.story-rail-item[data-active='true'] .story-rail-tick {
+  transform: scaleX(1);
+  background: var(--sage);
+}
+.story-progress {
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+}
+
+/* Breach comparison: redaction treatment for the illustrative donor table. */
+.redact {
+  filter: blur(4px);
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask-line > span,
+  .fade-in {
+    animation: none !important;
+  }
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+  .link-u::after {
+    transition: none;
+  }
+  .card-hover:hover,
+  .card-hover:hover .cover-contours {
+    transform: none;
+  }
+}
+
+/* Reveal (components/motion/reveal.tsx): only ever hidden after JS marks it pending. */
+.rv[data-reveal] {
+  transition:
+    opacity var(--dur-reveal) var(--ease-calm),
+    transform var(--dur-reveal) var(--ease-calm),
+    filter var(--dur-reveal) var(--ease-calm);
+}
+.rv[data-reveal='pending'][data-variant='up']:not([data-stagger]) {
+  opacity: 0;
+  transform: translateY(14px);
+  filter: blur(4px);
+}
+.rv[data-reveal='pending'][data-variant='right']:not([data-stagger]) {
+  opacity: 0;
+  transform: translateX(24px);
+}
+.rv[data-reveal='pending'][data-variant='scale']:not([data-stagger]) {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.rv[data-stagger][data-reveal] > * {
+  transition:
+    opacity var(--dur-reveal) var(--ease-calm),
+    transform var(--dur-reveal) var(--ease-calm);
+  transition-delay: min(calc(var(--n, 0) * 80ms), 600ms);
+}
+.rv[data-stagger][data-reveal='pending'] > * {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.rv[data-stagger] > :nth-child(2) { --n: 1; }
+.rv[data-stagger] > :nth-child(3) { --n: 2; }
+.rv[data-stagger] > :nth-child(4) { --n: 3; }
+.rv[data-stagger] > :nth-child(5) { --n: 4; }
+.rv[data-stagger] > :nth-child(6) { --n: 5; }
+.rv[data-stagger] > :nth-child(7) { --n: 6; }
+.rv[data-stagger] > :nth-child(n + 8) { --n: 7; }
+
+/* Marker highlight (components/motion/highlight.tsx). */
+.hl-word {
+  position: relative;
+  z-index: 0;
+}
+.hl-word::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0.14em -0.12em 0.04em;
+  /* opaque mix of the band colour, so overlapping word boxes never stack darker */
+  background: color-mix(in oklab, var(--sage) 22%, var(--deep));
+  transform-origin: left center;
+  transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: min(calc(var(--w, 0) * 40ms), 600ms);
+}
+.hl[data-hl='off'] .hl-word::before {
+  transform: scaleX(0);
+}
+
+/* A page that ends on a full-bleed band (home CTA) meets the footer directly. */
+body:has(.ends-on-band) .site-footer {
+  margin-top: 0;
+  border-top: 0;
+}
+
+/* Logo images are display:block (no inline baseline gap); the theme switch shows one of two identical boxes. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .logo-img.theme-dark-only {
+    display: block;
+  }
+}
+:root[data-theme='dark'] .logo-img.theme-dark-only {
+  display: block;
+}

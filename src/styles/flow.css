@@ -1,0 +1,371 @@
+/* ───────── Pledge flow scene (components/home/pledge-flow.tsx) ─────────
+ * Base styles = the settled END state (what reduced motion and no-JS show).
+ * [data-mode='play']  one-shot 2.4s story (hero), restarted by the Replay control. No infinite loop.
+ * [data-mode='stage'] holds one step (1-4) and transitions between steps (How a pledge works).
+ *
+ * Each line has three paths, drawn like an animated beam (MOTION_REFERENCES #6, #13):
+ *   ghost   dotted sage, the route the offer could take
+ *   pledge  thin forest stroke, drawn when the pledge is offered; retracts when it ends on its own
+ *   solid   thick stroke on the settling line only
+ */
+
+/* Double-bezel shell: a tinted tray holding the scene plate. */
+.flow-shell {
+  position: relative;
+  padding: 6px;
+  border-radius: calc(var(--radius-xl) + 6px);
+  background: color-mix(in oklab, var(--accent-soft) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.flow-shell::before {
+  content: '';
+  position: absolute;
+  inset: auto 8% -18px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--deep) 20%, transparent);
+  filter: blur(18px);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.flow {
+  --tx: 0;
+  --ty: 0;
+  position: relative;
+  aspect-ratio: 7 / 5;
+  container-type: inline-size;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--warm) 60%, transparent), 0 1px 2px color-mix(in oklab, var(--deep) 8%, transparent);
+  overflow: hidden;
+  isolation: isolate;
+}
+.flow-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  translate: calc(var(--tx) * var(--d, 0) * 6px) calc(var(--ty) * var(--d, 0) * 5px);
+  transition: translate 900ms var(--ease-out);
+}
+.flow-contours {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  color: var(--sage);
+  opacity: 0.5;
+}
+.flow-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.flow-path-ghost,
+.flow-path-pledge,
+.flow-path-solid {
+  fill: none;
+  stroke-linecap: round;
+}
+.flow-path-ghost {
+  stroke: var(--sage);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+.flow-path-pledge {
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: -100; /* retracted (ended on its own) */
+  opacity: 0.8;
+}
+.flow-line-a .flow-path-pledge {
+  stroke-dashoffset: 0;
+}
+.flow-path-solid {
+  stroke: var(--accent);
+  stroke-width: 3.25;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 0;
+}
+.flow-coin {
+  position: absolute;
+  left: 21.4%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+}
+.flow-coin-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  width: clamp(3.25rem, 13cqi, 5rem);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--brand-surface);
+  color: var(--on-brand-surface);
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 12%, transparent), 0 14px 28px -12px color-mix(in oklab, var(--deep) 55%, transparent);
+}
+.flow-coin-ring {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: clamp(3.25rem, 13cqi, 5rem);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+.flow-coin-label {
+  font-size: clamp(0.7rem, 2.4cqi, 0.9rem);
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.flow-coin-note {
+  position: absolute;
+  top: calc(100% + 0.15rem);
+  font-size: clamp(0.6rem, 2cqi, 0.78rem);
+  font-weight: 600;
+  color: var(--accent-ink);
+  white-space: nowrap;
+  opacity: 0;
+}
+.flow-card {
+  position: absolute;
+  left: 54%;
+  width: 42.5%;
+  translate: 0 -50%;
+  display: grid;
+  gap: clamp(0.25rem, 1.2cqi, 0.5rem);
+  padding: clamp(0.45rem, 2cqi, 0.85rem) clamp(0.55rem, 2.4cqi, 1rem);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--deep) 6%, transparent), 0 16px 30px -18px color-mix(in oklab, var(--deep) 32%, transparent);
+  font-size: clamp(0.7rem, 2.65cqi, 0.95rem);
+  line-height: 1.25;
+}
+.flow-card-a { top: 19%; border-color: color-mix(in oklab, var(--verified) 45%, var(--line)); }
+.flow-card-b { top: 50%; opacity: 0.6; }
+.flow-card-c { top: 81%; opacity: 0.6; }
+.flow-track {
+  height: clamp(4px, 1cqi, 6px);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+.flow-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+}
+.flow-fill-a { transform: scaleX(1); background: var(--verified); }
+.flow-fill-b { transform: scaleX(0.42); background: var(--sage); }
+.flow-fill-c { transform: scaleX(0.27); background: var(--sage); }
+.flow-status {
+  display: grid;
+  font-weight: 600;
+}
+.flow-state {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+  min-width: 0;
+}
+.flow-state-live { opacity: 0; color: var(--accent-ink); }
+.flow-state-done { opacity: 1; }
+.flow-card-b .flow-state-done,
+.flow-card-c .flow-state-done {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1em;
+}
+.flow-state-sub {
+  display: none;
+  font-size: 0.86em;
+  font-weight: 500;
+}
+@container (min-width: 520px) {
+  .flow-state-sub { display: block; }
+}
+.flow-check { width: 1.05em; height: 1.05em; stroke-dasharray: 30; stroke-dashoffset: 0; }
+.flow-proof {
+  position: absolute;
+  left: 4.5%;
+  bottom: 6%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.35em 0.75em;
+  border-radius: 999px;
+  background: var(--verified-soft);
+  color: var(--verified-ink);
+  font-size: clamp(0.6rem, 2.1cqi, 0.8rem);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── Play mode: one shot, 2.4s (hero). Absolute times in the comments. ── */
+@media (prefers-reduced-motion: no-preference) {
+  .flow[data-mode='play'] {
+    --T: 2.4s;
+  }
+  /* 0.00-0.30 coin arrives; 0.15 a ring goes out from it */
+  .flow[data-mode='play'] .flow-coin-disc { animation: fp-coin 300ms var(--ease-out) both; }
+  .flow[data-mode='play'] .flow-coin-ring { animation: fp-ring 700ms var(--ease-out) 150ms both; }
+  /* 0.20 / 0.35 / 0.50 pledge lines draw (0.9s each, stagger 0.15) */
+  .flow[data-mode='play'] .flow-path-ghost { animation: fp-fade 400ms var(--ease-out) 100ms both; }
+  .flow[data-mode='play'] .flow-path-pledge { animation: fp-draw 900ms var(--ease-calm) both; }
+  .flow[data-mode='play'] .flow-line-a .flow-path-pledge { animation-delay: 200ms; }
+  .flow[data-mode='play'] .flow-line-b .flow-path-pledge { animation: fp-draw-retract var(--T) linear both; }
+  .flow[data-mode='play'] .flow-line-c .flow-path-pledge { animation: fp-draw-retract-c var(--T) linear both; }
+  /* 0.45 causes appear (stagger 0.08); "62% funded" / "Pledged"; 0.40-1.60 "Still in the wallet" */
+  .flow[data-mode='play'] .flow-card { animation: fp-card-in 500ms var(--ease-out) both; }
+  .flow[data-mode='play'] .flow-card-a { animation: fp-card-a var(--T) linear both; }
+  .flow[data-mode='play'] .flow-card-b { animation: fp-card-bc var(--T) linear both; }
+  .flow[data-mode='play'] .flow-card-c { animation: fp-card-bc-c var(--T) linear both; }
+  .flow[data-mode='play'] .flow-coin-note { animation: fp-note var(--T) linear both; }
+  .flow[data-mode='play'] .flow-state-live { animation: fp-live var(--T) linear both; }
+  /* 1.60 footbridge settles: fill to full, solid line, check draws, "Settled" */
+  .flow[data-mode='play'] .flow-fill-a { animation: fp-fill-a var(--T) linear both; }
+  .flow[data-mode='play'] .flow-path-solid { animation: fp-solid var(--T) linear both; }
+  .flow[data-mode='play'] .flow-card-a .flow-state-done { animation: fp-done-a var(--T) linear both; }
+  .flow[data-mode='play'] .flow-check { animation: fp-check var(--T) linear both; }
+  /* 1.75-2.35 the other two retract; "Ended on its own" */
+  .flow[data-mode='play'] .flow-card-b .flow-state-done,
+  .flow[data-mode='play'] .flow-card-c .flow-state-done { animation: fp-done-bc var(--T) linear both; }
+  /* 2.10 the public record */
+  .flow[data-mode='play'] .flow-proof { animation: fp-proof var(--T) linear both; }
+}
+
+@keyframes fp-coin {
+  from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes fp-ring {
+  0% { opacity: 0.7; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.1); }
+}
+@keyframes fp-fade {
+  from { opacity: 0; }
+}
+@keyframes fp-draw {
+  from { stroke-dashoffset: 100; }
+}
+/* b: draw 0.35-1.25, hold, retract 1.75-2.35 */
+@keyframes fp-draw-retract {
+  0%, 14.6% { stroke-dashoffset: 100; animation-timing-function: var(--ease-calm); }
+  52% { stroke-dashoffset: 0; }
+  73% { stroke-dashoffset: 0; animation-timing-function: var(--ease-in-out); }
+  98%, 100% { stroke-dashoffset: -100; }
+}
+/* c: draw 0.50-1.40, hold, retract 1.80-2.40 */
+@keyframes fp-draw-retract-c {
+  0%, 20.8% { stroke-dashoffset: 100; animation-timing-function: var(--ease-calm); }
+  58.3% { stroke-dashoffset: 0; }
+  75% { stroke-dashoffset: 0; animation-timing-function: var(--ease-in-out); }
+  100% { stroke-dashoffset: -100; }
+}
+@keyframes fp-card-a {
+  0%, 18.7% { opacity: 0; transform: translateY(12px); border-color: var(--line); animation-timing-function: var(--ease-out); }
+  39.5% { opacity: 1; transform: translateY(0); border-color: var(--line); }
+  66.7% { opacity: 1; transform: translateY(0); border-color: var(--line); animation-timing-function: var(--ease-out); }
+  75% { transform: translateY(-2px); }
+  85%, 100% { opacity: 1; transform: translateY(0); border-color: color-mix(in oklab, var(--verified) 45%, var(--line)); }
+}
+@keyframes fp-card-bc {
+  0%, 22% { opacity: 0; transform: translateY(12px); animation-timing-function: var(--ease-out); }
+  42.8% { opacity: 1; transform: translateY(0); }
+  73% { opacity: 1; animation-timing-function: var(--ease-out); }
+  98%, 100% { opacity: 0.6; transform: translateY(0); }
+}
+@keyframes fp-card-bc-c {
+  0%, 25.4% { opacity: 0; transform: translateY(12px); animation-timing-function: var(--ease-out); }
+  46.2% { opacity: 1; transform: translateY(0); }
+  75% { opacity: 1; animation-timing-function: var(--ease-out); }
+  100% { opacity: 0.6; transform: translateY(0); }
+}
+@keyframes fp-note {
+  0%, 16.7% { opacity: 0; }
+  25%, 62% { opacity: 1; }
+  70%, 100% { opacity: 0; }
+}
+@keyframes fp-live {
+  0%, 25% { opacity: 0; }
+  33%, 66.7% { opacity: 1; }
+  72%, 100% { opacity: 0; }
+}
+@keyframes fp-fill-a {
+  0%, 66.7% { transform: scaleX(0.62); background: var(--accent); animation-timing-function: var(--ease-out); }
+  83% { transform: scaleX(1); background: var(--accent); }
+  90%, 100% { transform: scaleX(1); background: var(--verified); }
+}
+@keyframes fp-solid {
+  0%, 66.7% { stroke-dashoffset: 100; animation-timing-function: var(--ease-calm); }
+  87.5%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes fp-done-a {
+  0%, 70% { opacity: 0; }
+  78%, 100% { opacity: 1; }
+}
+@keyframes fp-check {
+  0%, 72% { stroke-dashoffset: 30; animation-timing-function: var(--ease-calm); }
+  90%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes fp-done-bc {
+  0%, 78% { opacity: 0; }
+  90%, 100% { opacity: 1; }
+}
+@keyframes fp-proof {
+  0%, 87.5% { opacity: 0; transform: translateY(6px); animation-timing-function: var(--ease-out); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Stage mode (How a pledge works): hold a step, transition between steps ── */
+.flow[data-mode='stage'] :is(.flow-path-ghost, .flow-path-pledge, .flow-path-solid, .flow-card, .flow-fill, .flow-state, .flow-coin-note, .flow-proof, .flow-check, .flow-coin-disc) {
+  transition:
+    opacity 260ms var(--ease-out),
+    transform 600ms var(--ease-in-out),
+    stroke-dashoffset 900ms var(--ease-calm),
+    border-color 260ms var(--ease-out),
+    background-color 260ms var(--ease-out);
+}
+.flow[data-mode='stage'] .flow-proof { opacity: 0; transform: translateY(6px); }
+
+/* 1 · Pledge: the coin, nothing offered yet */
+.flow[data-stage='1'] .flow-path-pledge,
+.flow[data-stage='1'] .flow-path-solid { stroke-dashoffset: 100; }
+.flow[data-stage='1'] .flow-card { opacity: 0.35; border-color: var(--line); }
+.flow[data-stage='1'] .flow-state { opacity: 0; }
+.flow[data-stage='1'] .flow-fill-a { transform: scaleX(0.62); background: var(--accent); }
+.flow[data-stage='1'] .flow-coin-note { opacity: 1; }
+.flow[data-stage='1'] .flow-coin-disc { transform: scale(1.06); }
+
+/* 2 · Back more than one cause: three lines from one coin */
+.flow[data-stage='2'] .flow-path-pledge { stroke-dashoffset: 0; }
+.flow[data-stage='2'] .flow-path-solid { stroke-dashoffset: 100; }
+.flow[data-stage='2'] .flow-card { opacity: 1; border-color: var(--line); }
+.flow[data-stage='2'] .flow-state-live { opacity: 1; }
+.flow[data-stage='2'] .flow-state-done { opacity: 0; }
+.flow[data-stage='2'] .flow-fill-a { transform: scaleX(0.62); background: var(--accent); }
+.flow[data-stage='2'] .flow-check { stroke-dashoffset: 30; }
+.flow[data-stage='2'] .flow-coin-note { opacity: 1; }
+
+/* 3 · Settle: the base end state. 4 · Prove it: plus the public record */
+.flow[data-stage='4'] .flow-proof { opacity: 1; transform: translateY(0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-layer { translate: none; transition: none; }
+  .flow[data-mode='stage'] * { transition-duration: 0ms !important; }
+}

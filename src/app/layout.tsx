@@ -6,6 +6,7 @@ import { SiteHeader } from '@/components/site/header';
 import { SiteFooter } from '@/components/site/footer';
 import { WalletProvider } from '@/components/chain/wallet-provider';
 import { ViewTransitionWatcher } from '@/components/motion/view-transition';
+import { SmoothScroll } from '@/components/motion/smooth-scroll';
 import { siteUrl } from '@/lib/ui/site';
 import { getRepository } from '@/server/repository';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
@@ -53,7 +54,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const profile = await loadProfile();
   return (
     <html lang="en" className={`${manrope.variable} ${mono.variable}`}>
-      <body className="flex min-h-dvh flex-col">
+      <body className="relative flex min-h-dvh flex-col">
+        <div id="top-sentinel" aria-hidden className="pointer-events-none absolute top-0 left-0 h-6 w-px" />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-surface focus:px-4 focus:py-2 focus:shadow-panel"
@@ -61,6 +63,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           Skip to content
         </a>
         <ViewTransitionWatcher />
+        <SmoothScroll />
         <WalletProvider>
           <SiteHeader profile={profile} />
           <main id="main" className="flex-1">
