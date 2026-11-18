@@ -33,34 +33,34 @@ export type ImpureCircuits<PS> = {
                    adminKey_0: Uint8Array,
                    revKeys_0: Uint8Array[],
                    requirePublication_0: boolean,
-                   fee_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+                   fee_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   settle(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          totalAlloc_0: bigint,
-         totalPay_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+         totalPay_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   cancel(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          alloc_0: bigint,
          pay_0: bigint,
-         recipient_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+         recipient_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   withdraw(context: __compactRuntime.CircuitContext<PS>,
            id_0: Uint8Array,
            recipient_0: Uint8Array,
-           fee_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+           fee_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   withdrawFees(context: __compactRuntime.CircuitContext<PS>,
                color_0: Uint8Array,
-               recipient_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  suspend(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  resume(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  expire(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+               recipient_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  suspend(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  resume(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  expire(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   submitEvidence(context: __compactRuntime.CircuitContext<PS>,
                  id_0: Uint8Array,
                  subject_0: bigint,
-                 sha256_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+                 sha256_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   attest(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          subject_0: bigint,
-         approve_0: boolean): __compactRuntime.CircuitResults<PS, []>;
+         approve_0: boolean): Promise<__compactRuntime.CircuitResults<PS, []>>;
 }
 
 export type ProvableCircuits<PS> = {
@@ -80,34 +80,34 @@ export type ProvableCircuits<PS> = {
                    adminKey_0: Uint8Array,
                    revKeys_0: Uint8Array[],
                    requirePublication_0: boolean,
-                   fee_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+                   fee_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   settle(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          totalAlloc_0: bigint,
-         totalPay_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+         totalPay_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   cancel(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          alloc_0: bigint,
          pay_0: bigint,
-         recipient_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+         recipient_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   withdraw(context: __compactRuntime.CircuitContext<PS>,
            id_0: Uint8Array,
            recipient_0: Uint8Array,
-           fee_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+           fee_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   withdrawFees(context: __compactRuntime.CircuitContext<PS>,
                color_0: Uint8Array,
-               recipient_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  suspend(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  resume(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  expire(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+               recipient_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  suspend(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  resume(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  expire(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   submitEvidence(context: __compactRuntime.CircuitContext<PS>,
                  id_0: Uint8Array,
                  subject_0: bigint,
-                 sha256_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+                 sha256_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   attest(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          subject_0: bigint,
-         approve_0: boolean): __compactRuntime.CircuitResults<PS, []>;
+         approve_0: boolean): Promise<__compactRuntime.CircuitResults<PS, []>>;
 }
 
 export type PureCircuits = {
@@ -122,17 +122,17 @@ export type Circuits<PS> = {
   roleKey(context: __compactRuntime.CircuitContext<PS>,
           role_0: Uint8Array,
           id_0: Uint8Array,
-          sk_0: Uint8Array): __compactRuntime.CircuitResults<PS, Uint8Array>;
-  campaignDomain(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, Uint8Array>;
+          sk_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
+  campaignDomain(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
   subjectKey(context: __compactRuntime.CircuitContext<PS>,
              id_0: Uint8Array,
-             subject_0: bigint): __compactRuntime.CircuitResults<PS, Uint8Array>;
+             subject_0: bigint): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
   voteKey(context: __compactRuntime.CircuitContext<PS>,
           id_0: Uint8Array,
           subject_0: bigint,
           round_0: bigint,
-          slot_0: bigint): __compactRuntime.CircuitResults<PS, Uint8Array>;
-  publicationSubject(context: __compactRuntime.CircuitContext<PS>): __compactRuntime.CircuitResults<PS, bigint>;
+          slot_0: bigint): Promise<__compactRuntime.CircuitResults<PS, Uint8Array>>;
+  publicationSubject(context: __compactRuntime.CircuitContext<PS>): Promise<__compactRuntime.CircuitResults<PS, bigint>>;
   registerCampaign(context: __compactRuntime.CircuitContext<PS>,
                    id_0: Uint8Array,
                    metaCommitment_0: Uint8Array,
@@ -149,34 +149,34 @@ export type Circuits<PS> = {
                    adminKey_0: Uint8Array,
                    revKeys_0: Uint8Array[],
                    requirePublication_0: boolean,
-                   fee_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+                   fee_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   settle(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          totalAlloc_0: bigint,
-         totalPay_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+         totalPay_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   cancel(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          alloc_0: bigint,
          pay_0: bigint,
-         recipient_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+         recipient_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   withdraw(context: __compactRuntime.CircuitContext<PS>,
            id_0: Uint8Array,
            recipient_0: Uint8Array,
-           fee_0: bigint): __compactRuntime.CircuitResults<PS, []>;
+           fee_0: bigint): Promise<__compactRuntime.CircuitResults<PS, []>>;
   withdrawFees(context: __compactRuntime.CircuitContext<PS>,
                color_0: Uint8Array,
-               recipient_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  suspend(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  resume(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
-  expire(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+               recipient_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  suspend(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  resume(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
+  expire(context: __compactRuntime.CircuitContext<PS>, id_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   submitEvidence(context: __compactRuntime.CircuitContext<PS>,
                  id_0: Uint8Array,
                  subject_0: bigint,
-                 sha256_0: Uint8Array): __compactRuntime.CircuitResults<PS, []>;
+                 sha256_0: Uint8Array): Promise<__compactRuntime.CircuitResults<PS, []>>;
   attest(context: __compactRuntime.CircuitContext<PS>,
          id_0: Uint8Array,
          subject_0: bigint,
-         approve_0: boolean): __compactRuntime.CircuitResults<PS, []>;
+         approve_0: boolean): Promise<__compactRuntime.CircuitResults<PS, []>>;
 }
 
 export type Ledger = {
@@ -423,10 +423,6 @@ export type Ledger = {
   };
 }
 
-export type ContractReferenceLocations = any;
-
-export declare const contractReferenceLocations : ContractReferenceLocations;
-
 export declare class Contract<PS = any, W extends Witnesses<PS> = Witnesses<PS>> {
   witnesses: W;
   circuits: Circuits<PS>;
@@ -434,8 +430,11 @@ export declare class Contract<PS = any, W extends Witnesses<PS> = Witnesses<PS>>
   provableCircuits: ProvableCircuits<PS>;
   constructor(witnesses: W);
   initialState(context: __compactRuntime.ConstructorContext<PS>,
-               salt_0: Uint8Array): __compactRuntime.ConstructorResult<PS>;
+               salt_0: Uint8Array): Promise<__compactRuntime.ConstructorResult<PS>>;
 }
 
 export declare function ledger(state: __compactRuntime.StateValue | __compactRuntime.ChargedState): Ledger;
 export declare const pureCircuits: PureCircuits;
+export declare const expectedVk: Record<string, string>;
+export declare const circuitSignatures: __compactRuntime.CircuitSignatures;
+export declare const declaredInterfaces: __compactRuntime.DeclaredInterfaces;

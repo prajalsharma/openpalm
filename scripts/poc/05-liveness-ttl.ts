@@ -6,7 +6,7 @@
 // d. CONSUMED detection: nullifier lookup on Preview (a real spent nullifier, and our offer's)
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { LedgerParameters, ZswapChainState, ZswapLocalState, ZswapOffer, ZswapOutput, ZswapSecretKeys, createShieldedCoinInfo, sampleRawTokenType } from '@midnight-ntwrk/ledger-v8';
+import { LedgerParameters, ZswapChainState, ZswapLocalState, ZswapOffer, ZswapOutput, ZswapSecretKeys, createShieldedCoinInfo, sampleRawTokenType } from '@midnightntwrk/ledger-v9';
 import { decodeOffer } from '../../src/lib/midnight/offers/codec';
 import { previewConfig, run } from './common';
 import { gql, ledger8PreviewSnapshot } from './preview-params';
@@ -14,7 +14,7 @@ import { blockRoots, spentNullifiers, tip } from './chain';
 
 const ttlOf = (p: LedgerParameters) => Number(/global_ttl:\s*Duration\(\s*(\d+)/.exec(p.toString())?.[1] ?? NaN);
 
-function standaloneRetention(): { acceptedAt: number; rejectedAt: number } {
+function standaloneRetention(retention: bigint): { acceptedAt: number; rejectedAt: number } {
   const sk = ZswapSecretKeys.fromSeed(new Uint8Array(32).fill(9));
   const T = sampleRawTokenType(), B = sampleRawTokenType();
   const coin = createShieldedCoinInfo(T, 100n);
@@ -23,8 +23,8 @@ function standaloneRetention(): { acceptedAt: number; rejectedAt: number } {
   const q = [...ls.coins][0]!;
   const offer = () => { const [, i] = ls.spend(sk, q, 0); return ZswapOffer.fromInput(i).merge(ZswapOffer.fromOutput(ZswapOutput.new(createShieldedCoinInfo(B, 1n), 0, sk.coinPublicKey, sk.encryptionPublicKey))); };
   const ok = (dt: number) => {
-    let c = new ZswapChainState().tryApply(ZswapOffer.fromOutput(ZswapOutput.new(coin, 0, sk.coinPublicKey, sk.encryptionPublicKey)))[0].postBlockUpdate(t0);
-    c = c.tryApply(ZswapOffer.fromOutput(ZswapOutput.new(createShieldedCoinInfo(T, 1n), 0, sk.coinPublicKey, sk.encryptionPublicKey)))[0].postBlockUpdate(new Date(t0.getTime() + dt * 1000));
+    let c = new ZswapChainState().tryApply(ZswapOffer.fromOutput(ZswapOutput.new(coin, 0, sk.coinPublicKey, sk.encryptionPublicKey)))[0].postBlockUpdate(t0, retention);
+    c = c.tryApply(ZswapOffer.fromOutput(ZswapOutput.new(createShieldedCoinInfo(T, 1n), 0, sk.coinPublicKey, sk.encryptionPublicKey)))[0].postBlockUpdate(new Date(t0.getTime() + dt * 1000), retention);
     try { c.tryApply(offer()); return true; } catch { return false; }
   };
   let lo = 1, hi = 30 * 86400;
@@ -57,7 +57,7 @@ void run('05-liveness-ttl', async () => {
   if (!Number.isFinite(ttlSeconds)) throw new Error('could not read global_ttl');
 
   // b. offline retention
-  const retention = standaloneRetention();
+  const retention = standaloneRetention(BigInt(ttlSeconds));
   const initialTtl = ttlOf(LedgerParameters.initialParameters());
 
   // c. root recency at the tip
@@ -95,7 +95,7 @@ void run('05-liveness-ttl', async () => {
       usedSeconds: ttlSeconds,
       usedDays: ttlSeconds / 86400,
     },
-    b_standaloneZswapChainState: { ...retention, initialParametersGlobalTtl: initialTtl, note: 'ZswapChainState alone keeps past roots for initialParameters().global_ttl (1 h); the chain uses its live global_ttl.' },
+    b_standaloneZswapChainState: { ...retention, initialParametersGlobalTtl: initialTtl, retentionPassed: ttlSeconds, note: 'Ledger 9: ZswapChainState.postBlockUpdate(tblock, retentionDuration) takes the retention explicitly; the node passes global_ttl. Boundary must equal the value passed.' },
     c_rootRecency: {
       tipHeight: t.height,
       tipTime: new Date(t.timestamp).toISOString(),

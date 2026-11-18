@@ -2,7 +2,7 @@
 //   MIDNIGHT_NETWORK=local npx tsx scripts/deploy/deploy-token.ts
 // Wallet: MIDNIGHT_SEED / MIDNIGHT_MNEMONIC (local defaults to the public genesis seed).
 // Proof server: PROOF_SERVER_URL (default http://127.0.0.1:6300).
-import type { FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
+import type { FinalizedTxRecord as FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
 
 export function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);

@@ -4,11 +4,10 @@
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import pino, { type Logger } from 'pino';
-import { setNetworkId } from '@midnight-ntwrk/midnight-js-network-id';
 import { indexerPublicDataProvider } from '@midnight-ntwrk/midnight-js-indexer-public-data-provider';
-import { httpClientProofProvider } from '@midnight-ntwrk/midnight-js-http-client-proof-provider';
 import { NodeZkConfigProvider } from '@midnight-ntwrk/midnight-js-node-zk-config-provider';
-import type { MidnightProviders } from '@midnight-ntwrk/midnight-js-types';
+import { createLedger9MidnightProvider, createLedger9WalletProvider, type MidnightProviders, type ProofProvider } from '@midnight-ntwrk/midnight-js-types';
+import { makeProver, type Prover } from '../offers/prover';
 import type { EnvironmentConfiguration } from '@midnight-ntwrk/testkit-js';
 import { getMidnightConfig, redactUrl, type MidnightNetwork, type NetworkConfig } from '../config';
 import { memoryPrivateStateProvider } from '../memory-private-state';
@@ -26,7 +25,7 @@ import {
 (globalThis as { WebSocket?: unknown }).WebSocket ??= WebSocket;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type NodeProviders = MidnightProviders<any, string, any>;
+export type NodeProviders = MidnightProviders<any>;
 
 export const MANAGED_DIR = path.resolve(process.cwd(), 'contracts', 'managed');
 export const ESCROW_ZK_DIR = path.join(MANAGED_DIR, 'CampaignEscrow');
@@ -49,15 +48,17 @@ export function envConfigOf(c: NetworkConfig): EnvironmentConfiguration {
   } as EnvironmentConfiguration;
 }
 
-export function buildNodeProviders(w: MidnightWalletProvider, zkDir: string, c: NetworkConfig): NodeProviders {
+export function buildNodeProviders(w: MidnightWalletProvider, zkDir: string, c: NetworkConfig, proofProvider: ProofProvider): NodeProviders {
   const zkConfigProvider = new NodeZkConfigProvider<string>(zkDir);
   return {
     privateStateProvider: memoryPrivateStateProvider(),
     publicDataProvider: indexerPublicDataProvider(c.indexer, c.indexerWS),
     zkConfigProvider,
-    proofProvider: httpClientProofProvider(c.proofServer, zkConfigProvider),
-    walletProvider: w,
-    midnightProvider: w,
+    proofProvider,
+    // midnight-js 5 providers are tagged with the ledger eras they serve; the wallet is Ledger 9 only.
+    walletProvider: createLedger9WalletProvider(w),
+    midnightProvider: createLedger9MidnightProvider((tx) => w.submitTx(tx)),
+    config: { networkId: c.networkId, ttlSeconds: Number(process.env.MIDNIGHT_TX_TTL_SECONDS ?? 3600) },
   } as NodeProviders;
 }
 
@@ -65,6 +66,7 @@ export interface NodeSession {
   config: NetworkConfig;
   wallet: MidnightWalletProvider;
   logger: Logger;
+  prover: Prover;
   providers(zkDir: string): NodeProviders;
   stop(): Promise<void>;
 }
@@ -74,7 +76,6 @@ export async function openNodeSession(
 ): Promise<NodeSession> {
   const logger = opts.logger ?? makeLogger();
   const config = getMidnightConfig({ network: opts.network, requireProjectId: true });
-  setNetworkId(config.networkId);
   const env = envConfigOf(config);
   logger.info(`Network ${config.network} (${config.networkId}); indexer ${redactUrl(config.indexer)}; proof server ${config.proofServer}`);
 
@@ -88,11 +89,14 @@ export async function openNodeSession(
   } else {
     await waitForDust(logger, wallet.wallet, 1, 180_000, config.indexer);
   }
+  const prover = await makeProver();
+  logger.info(`Prover: ${prover.kind}`);
   return {
     config,
     wallet,
     logger,
-    providers: (zkDir) => buildNodeProviders(wallet, zkDir, config),
+    prover,
+    providers: (zkDir) => buildNodeProviders(wallet, zkDir, config, prover.proofProvider(zkDir)),
     stop: () => wallet.stop(),
   };
 }

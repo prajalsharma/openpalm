@@ -5,6 +5,7 @@ import type { PublicDataProvider } from '@midnight-ntwrk/midnight-js-types';
 import { isHex, normalizeHex } from './encoding';
 import { fail, ok, toChainError } from './errors';
 import { mapLedgerToState } from './state';
+import { runtimeState } from './handles';
 
 /**
  * The indexer's latest block height (null if the answer has none), or
@@ -55,7 +56,7 @@ export async function readStateVia(
     if (!state) return fail('NOT_FOUND', 'No contract exists at that address on this network.');
     let decoded;
     try {
-      decoded = ledger(state.data);
+      decoded = ledger(runtimeState(state).data);
     } catch (e) {
       return fail('NOT_FOUND', 'The contract at that address is not an OpenPalm campaign.', String(e));
     }

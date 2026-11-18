@@ -18,7 +18,7 @@ import {
   createShieldedCoinInfo,
   sampleRawTokenType,
   type UnprovenOffer,
-} from '@midnight-ntwrk/ledger-v8';
+} from '@midnightntwrk/ledger-v9';
 import { decodeOffer, deriveLegs, inputNullifiers, verifyOfferProofs } from '../../src/lib/midnight/offers/codec';
 import { assemblePledgeOffer } from '../../src/lib/midnight/offers/build';
 import { makeProver } from '../../src/lib/midnight/offers/prover';
@@ -55,7 +55,7 @@ function counterOffer(giveColor: string, giveAmount: bigint, wantColor: string, 
   );
   return legs;
 }
-import { ZswapLocalState, ZswapSecretKeys } from '@midnight-ntwrk/ledger-v8';
+import { ZswapLocalState, ZswapSecretKeys } from '@midnightntwrk/ledger-v9';
 import { createHash } from 'node:crypto';
 function syntheticFor(color: string, value: bigint, label: string) {
   const sk = ZswapSecretKeys.fromSeed(createHash('sha256').update(label).digest());

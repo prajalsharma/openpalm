@@ -6,9 +6,9 @@
 // Without the recipient's encryption key the coin is created but their wallet can't see it.
 import { randomBytes } from 'node:crypto';
 import { submitCallTx } from '@midnight-ntwrk/midnight-js-contracts';
-import { encodeCoinPublicKey } from '@midnight-ntwrk/midnight-js-protocol/compact-runtime';
-import type { FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
-import { MidnightBech32m, ShieldedAddress } from '@midnight-ntwrk/wallet-sdk-address-format';
+import { encodeCoinPublicKey } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-runtime';
+import type { FinalizedTxRecord as FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
+import { MidnightBech32m, ShieldedAddress } from '@midnightntwrk/wallet-sdk-address-format';
 import { isHex, normalizeHex } from '../../src/lib/midnight/encoding';
 import { NodeCompiledToken } from '../../src/lib/midnight/node/contracts';
 import { TOKEN_ZK_DIR, openNodeSession } from '../../src/lib/midnight/node/session';

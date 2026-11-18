@@ -37,7 +37,7 @@
 //  - The client MUST use a fresh nonce for the contribution coin. The contract
 //    cannot tell a fresh nonce from a reused one.
 
-pragma language_version 0.23;
+pragma language_version 0.28;
 import CompactStandardLibrary;
 
 export enum CampaignStatus {

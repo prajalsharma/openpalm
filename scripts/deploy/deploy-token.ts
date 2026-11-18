@@ -1,8 +1,8 @@
 // Deploys MockShieldedUSD (tUSD, test token, no value) and prints its address,
 // token color and deploy tx. Put the address in NEXT_PUBLIC_TUSD_ADDRESS.
 import { deployContract } from '@midnight-ntwrk/midnight-js-contracts';
-import { rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/ledger';
-import type { FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
+import { rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/v9';
+import type { FinalizedTxRecord as FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
 import { TUSD_DOMAIN, pad32 } from '../../src/lib/midnight/encoding';
 import { NodeCompiledToken } from '../../src/lib/midnight/node/contracts';
 import { TOKEN_ZK_DIR, openNodeSession } from '../../src/lib/midnight/node/session';

@@ -3,7 +3,7 @@
 // error paths (bad address / id, unreachable indexer, unregistered campaign).
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/ledger';
+import { rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/v9';
 import type { PublicDataProvider } from '@midnight-ntwrk/midnight-js-types';
 import { Sim } from '../helpers/sim.js';
 import { Contract, ledger, pureCircuits } from '../../contracts/managed/OpenPalmRegistry/contract/index.js';
@@ -21,21 +21,21 @@ const NOW = 1_800_000_000;
 const DEADLINE = NOW + 3600;
 const U = 1_000_000n;
 
-function scenario() {
+async function scenario() {
   const adminSk = b32();
   const salt = b32();
-  const sim = Sim.deploy({
+  const sim = (await Sim.deploy({
     contract: new Contract(registryWitnesses),
     ledger,
     privateState: createRegistryPrivateState({ adminSecretKey: adminSk }),
     args: [salt] as never,
-  }).at(NOW);
+  })).at(NOW);
   const id = b32();
   const cid = toHex(id);
   const meta = b32();
   const color = b32();
   const sk = { org: b32(), admin: b32(), r: [b32(), b32(), b32()] };
-  sim.call(
+  await sim.call(
     'registerCampaign',
     id, meta, color, 2n * U, 1n, 200n * U, 100n, 2n * U, 50n * U, 150n * U, BigInt(DEADLINE),
     pureCircuits.roleKey(new TextEncoder().encode('openpalm:organizer'.padEnd(32, '\0')), id, sk.org),
@@ -47,36 +47,36 @@ function scenario() {
   // A second campaign so vote filtering and isolation are exercised.
   const other = b32();
   const osk = [b32(), b32(), b32()];
-  sim.call('registerCampaign', other, b32(), color, 1n, 1n, 10n, 10n, 0n, 10n, 0n, BigInt(DEADLINE),
+  await sim.call('registerCampaign', other, b32(), color, 1n, 1n, 10n, 10n, 0n, 10n, 0n, BigInt(DEADLINE),
     pureCircuits.roleKey(new TextEncoder().encode('openpalm:organizer'.padEnd(32, '\0')), other, b32()),
     pureCircuits.roleKey(new TextEncoder().encode('openpalm:admin'.padEnd(32, '\0')), other, b32()),
     osk.map((s) => pureCircuits.roleKey(new TextEncoder().encode('openpalm:reviewer'.padEnd(32, '\0')), other, s)),
     false, 0n);
   sim.privateState = createRegistryPrivateState({ reviewerSecretKey: osk[2]! });
-  sim.call('attest', other, 3n, false);
+  await sim.call('attest', other, 3n, false);
 
   const as = (p: Parameters<typeof createRegistryPrivateState>[0]) => (sim.privateState = createRegistryPrivateState(p));
   as({ reviewerSecretKey: sk.r[0]! });
-  sim.call('attest', id, 3n, true);
+  await sim.call('attest', id, 3n, true);
   as({ reviewerSecretKey: sk.r[2]! });
-  sim.call('attest', id, 3n, true);
+  await sim.call('attest', id, 3n, true);
   as({ organizerSecretKey: sk.org });
-  sim.call('settle', id, 60n, 120n * U);
+  await sim.call('settle', id, 60n, 120n * U);
   as({});
-  sim.call('cancel', id, 5n, 10n * U, b32());
+  await sim.call('cancel', id, 5n, 10n * U, b32());
   as({ organizerSecretKey: sk.org });
   const evidence = b32();
-  sim.call('submitEvidence', id, 0n, evidence);
+  await sim.call('submitEvidence', id, 0n, evidence);
   as({ reviewerSecretKey: sk.r[1]! });
-  sim.call('attest', id, 0n, false);
+  await sim.call('attest', id, 0n, false);
   return { sim, id, cid, meta, color, sk, evidence, other: toHex(other), salt, adminSk };
 }
 
 const meta = (address: string) => ({ registryAddress: address, network: 'undeployed' as const, observedAtBlock: 77 });
 
 describe('mapRegistryTerms', () => {
-  it('maps every stored term and derives the allocation colour', () => {
-    const s = scenario();
+  it('maps every stored term and derives the allocation colour', async () => {
+    const s = await scenario();
     const t = mapRegistryTerms(s.sim.ledger(), s.cid.toUpperCase(), meta('0x' + s.sim.address), { symbol: 'OP-CLINIC' });
     expect(t).toMatchObject({
       campaignId: s.cid,
@@ -104,16 +104,16 @@ describe('mapRegistryTerms', () => {
     expect(frozen.allocation.color).toBe(allocationColorFor(s.sim.address, s.cid));
   });
 
-  it('defaults the symbol and throws for an unregistered campaign', () => {
-    const s = scenario();
+  it('defaults the symbol and throws for an unregistered campaign', async () => {
+    const s = await scenario();
     expect(mapRegistryTerms(s.sim.ledger(), s.cid, meta(s.sim.address)).allocation.symbol).toBe(`OP-${s.cid.slice(0, 6).toUpperCase()}`);
     expect(() => mapRegistryTerms(s.sim.ledger(), toHex(b32()), meta(s.sim.address))).toThrow(CampaignNotRegistered);
   });
 });
 
 describe('mapRegistryChainState', () => {
-  it('maps totals, status, vault and attestations of one campaign only', () => {
-    const s = scenario();
+  it('maps totals, status, vault and attestations of one campaign only', async () => {
+    const s = await scenario();
     const c = mapRegistryChainState(s.sim.ledger(), s.cid, meta(s.sim.address));
     expect(c).toMatchObject({
       campaignId: s.cid,
@@ -153,27 +153,27 @@ describe('mapRegistryChainState', () => {
     expect(seam.settledFunding).toBe(110n * U);
   });
 
-  it('after lock and withdraw: locked, vault empty, settled total preserved, fee split recorded', () => {
-    const s = scenario();
+  it('after lock and withdraw: locked, vault empty, settled total preserved, fee split recorded', async () => {
+    const s = await scenario();
     s.sim.privateState = createRegistryPrivateState({ organizerSecretKey: s.sk.org });
-    s.sim.call('settle', s.id, 45n, 90n * U); // 200 → LOCKED
+    await s.sim.call('settle', s.id, 45n, 90n * U); // 200 → LOCKED
     let c = mapRegistryChainState(s.sim.ledger(), s.cid, meta(s.sim.address));
     expect(c).toMatchObject({ status: 'LOCKED', locked: true, vaultValue: 200n * U });
     const fee = feeFor(c.vaultValue, c.feeBps);
     expect(fee).toBe(2n * U);
-    s.sim.call('withdraw', s.id, b32(), fee);
+    await s.sim.call('withdraw', s.id, b32(), fee);
     c = mapRegistryChainState(s.sim.ledger(), s.cid, meta(s.sim.address));
     expect(c).toMatchObject({ locked: true, vaultValue: 0n, settledFunding: 200n * U, feeTaken: 2n * U, withdrawn: 198n * U });
     expect(mapFeeVaults(s.sim.ledger())).toEqual([{ color: toHex(s.color), vaultValue: 2n * U, collected: 2n * U }]);
   });
 
-  it('reports suspended and expired', () => {
-    const s = scenario();
+  it('reports suspended and expired', async () => {
+    const s = await scenario();
     s.sim.privateState = createRegistryPrivateState({ adminSecretKey: s.adminSk });
-    s.sim.call('suspend', s.id);
+    await s.sim.call('suspend', s.id);
     expect(mapRegistryChainState(s.sim.ledger(), s.cid, meta(s.sim.address)).suspended).toBe(true);
     s.sim.at(DEADLINE);
-    s.sim.call('expire', s.id);
+    await s.sim.call('expire', s.id);
     expect(mapRegistryChainState(s.sim.ledger(), s.cid, meta(s.sim.address))).toMatchObject({ status: 'EXPIRED', expired: true, locked: false });
   });
 });

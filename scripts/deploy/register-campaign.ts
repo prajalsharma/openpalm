@@ -8,7 +8,7 @@
 // Keys are role-key COMMITMENTS (registryRoleKey), never secrets.
 import { readFileSync } from 'node:fs';
 import { submitCallTx } from '@midnight-ntwrk/midnight-js-contracts';
-import type { FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
+import type { FinalizedTxRecord as FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
 import { fromHex, isHex, normalizeHex } from '../../src/lib/midnight/encoding';
 import { openNodeSession } from '../../src/lib/midnight/node/session';
 import {
@@ -101,8 +101,7 @@ void main(async () => {
   const s = await openNodeSession();
   try {
     const providers = s.providers(REGISTRY_ZK_DIR);
-    providers.privateStateProvider.setContractAddress(registry);
-    await providers.privateStateProvider.set(REGISTRY_PRIVATE_STATE_ID, createRegistryPrivateState({ adminSecretKey: fromHex(secret) }));
+    await providers.privateStateProvider.forContract(registry).set(REGISTRY_PRIVATE_STATE_ID, createRegistryPrivateState({ adminSecretKey: fromHex(secret) }));
     const out = await submitCallTx(providers, {
       compiledContract: NodeCompiledRegistry,
       contractAddress: registry,

@@ -1,8 +1,8 @@
 // OpenPalmRegistry compiled-contract handles + pure helpers (Agent 2).
 // Node and server code import from here; nothing in this file does I/O.
 import path from 'node:path';
-import { CompiledContract } from '@midnight-ntwrk/midnight-js-protocol/compact-js';
-import { rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/ledger';
+import { CompiledContract } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-js';
+import { rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/v9';
 import {
   Contract as RegistryContract,
   ledger as registryLedger,

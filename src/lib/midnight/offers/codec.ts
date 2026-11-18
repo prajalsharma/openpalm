@@ -32,7 +32,7 @@ import {
   type Signaturish,
   type ZswapInput,
   type ZswapOffer,
-} from '@midnight-ntwrk/ledger-v8';
+} from '@midnightntwrk/ledger-v9';
 import { OFFER_HRP, OfferFiles } from '@effectstream/mip-zswap-offer/mip5';
 import type { Hex, NetworkId } from '@/lib/chain/types';
 import type { AssetKind, DecodedOffer, OfferBackingInput, OfferLeg } from '@/types/offers';

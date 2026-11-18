@@ -1,7 +1,7 @@
 // Live ledger parameters from the Preview indexer (never hardcoded).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { LedgerParameters } from '@midnight-ntwrk/ledger-v8';
+import { LedgerParameters } from '@midnightntwrk/ledger-v9';
 
 export interface LiveParams {
   params: LedgerParameters;

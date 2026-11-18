@@ -64,72 +64,72 @@ const EXPECTED_PUBLIC_FIELDS = [
 ].sort();
 
 describe('public ledger privacy', () => {
-  it('exports exactly the reviewed set of ledger fields', () => {
-    const w = deploy();
+  it('exports exactly the reviewed set of ledger fields', async () => {
+    const w = await deploy();
     expect(Object.keys(w.sim.ledger()).sort()).toEqual(EXPECTED_PUBLIC_FIELDS);
   });
 
-  it('full lifecycle (success path + cancel + failure) leaks no secret, wallet key, or wallet-coin nonce', () => {
+  it('full lifecycle (success path + cancel + failure) leaks no secret, wallet key, or wallet-coin nonce', async () => {
     const secrets: Record<string, Uint8Array> = {};
     const ledgers: unknown[] = [];
 
     // ── Campaign A: funded, reviewed (incl. a rejected round), released, completed.
-    const a = deploy([t(60), t(30), t(30)]);
+    const a = await deploy([t(60), t(30), t(30)]);
     const walletCoinNonces: Uint8Array[] = [];
     const contribs: Contribution[] = [];
     for (const [m, v] of [[0, t(25)], [0, t(35)], [1, t(30)], [2, t(10)], [2, t(20)]] as const) {
       // The wallet coin the contributor spends; its nonce must never be the escrow key.
       walletCoinNonces.push(b32());
-      contribs.push(contribute(a, m, v));
+      contribs.push(await contribute(a, m, v));
     }
-    a.sim.call('finalizeFunding');
-    const hashes = [evidence(a, 0)];
-    rejectBy(a, 0, [0, 2]);
-    hashes.push(evidence(a, 0));
-    approveBy(a, 0, [1, 2]);
-    hashes.push(evidence(a, 1));
-    approveBy(a, 1, [0, 1]);
-    hashes.push(evidence(a, 2));
-    approveBy(a, 2, [0, 2]);
+    await a.sim.call('finalizeFunding');
+    const hashes = [await evidence(a, 0)];
+    await rejectBy(a, 0, [0, 2]);
+    hashes.push(await evidence(a, 0));
+    await approveBy(a, 0, [1, 2]);
+    hashes.push(await evidence(a, 1));
+    await approveBy(a, 1, [0, 1]);
+    hashes.push(await evidence(a, 2));
+    await approveBy(a, 2, [0, 2]);
     const payoutWallets: string[] = [];
     for (const c of contribs) {
       const wallet = toHex(b32());
       payoutWallets.push(wallet);
-      asBeneficiary(a, c.milestone, wallet).call('claimMilestoneCoin', c.coin.nonce);
+      await asBeneficiary(a, c.milestone, wallet).call('claimMilestoneCoin', c.coin.nonce);
     }
-    a.sim.call('completeCampaign');
+    await a.sim.call('completeCampaign');
     expect(a.sim.ledger().status).toBe(CampaignStatus.COMPLETED);
     ledgers.push(a.sim.ledger());
 
     // ── Campaign B: cancelled mid-review, partly claimed, partly refunded.
-    const b = deploy([t(10), t(10), t(10)]);
-    const bc = [contribute(b, 0, t(10)), contribute(b, 1, t(4)), contribute(b, 1, t(6)), contribute(b, 2, t(10))];
-    b.sim.call('finalizeFunding');
-    evidence(b, 0);
-    approveBy(b, 0, [0, 1]);
-    evidence(b, 1);
-    approveBy(b, 1, [2]);
-    asAdmin(b).call('cancelCampaign');
+    const b = await deploy([t(10), t(10), t(10)]);
+    const bc = [await contribute(b, 0, t(10)), await contribute(b, 1, t(4)), await contribute(b, 1, t(6)), await contribute(b, 2, t(10))];
+    await b.sim.call('finalizeFunding');
+    await evidence(b, 0);
+    await approveBy(b, 0, [0, 1]);
+    await evidence(b, 1);
+    await approveBy(b, 1, [2]);
+    await asAdmin(b).call('cancelCampaign');
     const refundWallets: string[] = [];
     for (const c of bc.slice(1)) {
       const wallet = toHex(b32());
       refundWallets.push(wallet);
-      asRefunder(b, { [toHex(c.coin.nonce)]: c.secret }, wallet).call('refundContribution', c.coin.nonce);
+      await asRefunder(b, { [toHex(c.coin.nonce)]: c.secret }, wallet).call('refundContribution', c.coin.nonce);
     }
     const bWallet = toHex(b32());
     payoutWallets.push(bWallet);
-    asBeneficiary(b, 0, bWallet).call('claimMilestoneCoin', bc[0]!.coin.nonce);
+    await asBeneficiary(b, 0, bWallet).call('claimMilestoneCoin', bc[0]!.coin.nonce);
     ledgers.push(b.sim.ledger());
 
     // ── Campaign C: failed and refunded.
-    const c = deploy();
-    const cc = [contribute(c, 0, t(5)), contribute(c, 2, t(7))];
+    const c = await deploy();
+    const cc = [await contribute(c, 0, t(5)), await contribute(c, 2, t(7))];
     c.sim.at(DEADLINE);
-    c.sim.call('finalizeFunding');
+    await c.sim.call('finalizeFunding');
     for (const x of cc) {
       const wallet = toHex(b32());
       refundWallets.push(wallet);
-      asRefunder(c, { [toHex(x.coin.nonce)]: x.secret }, wallet).call('refundContribution', x.coin.nonce);
+      await asRefunder(c, { [toHex(x.coin.nonce)]: x.secret }, wallet).call('refundContribution', x.coin.nonce);
     }
     ledgers.push(c.sim.ledger());
 
@@ -159,15 +159,15 @@ describe('public ledger privacy', () => {
     expect(findInPublicState(ledgers[1], keyInB)).toBeNull();
   });
 
-  it('intended disclosures DO appear: coin values, allocations, evidence hashes, vote slots, counts, refund commitments', () => {
-    const w = deploy([t(50), t(20), t(30)]);
-    const c0 = contribute(w, 0, t(50));
-    const c1 = contribute(w, 1, t(20));
-    const c2 = contribute(w, 2, t(30));
-    w.sim.call('finalizeFunding');
-    const h = evidence(w, 0);
-    approveBy(w, 0, [2]);
-    rejectBy(w, 0, [0]);
+  it('intended disclosures DO appear: coin values, allocations, evidence hashes, vote slots, counts, refund commitments', async () => {
+    const w = await deploy([t(50), t(20), t(30)]);
+    const c0 = await contribute(w, 0, t(50));
+    const c1 = await contribute(w, 1, t(20));
+    const c2 = await contribute(w, 2, t(30));
+    await w.sim.call('finalizeFunding');
+    const h = await evidence(w, 0);
+    await approveBy(w, 0, [2]);
+    await rejectBy(w, 0, [0]);
     const l = w.sim.ledger();
 
     // Each escrowed coin's full value, color and nonce are public (needed to spend it).
@@ -198,19 +198,17 @@ describe('public ledger privacy', () => {
     expect(l.reviewers[1]).toEqual(pureCircuits.roleKey(role('openpalm:reviewer'), w.id, w.sk.r[1]!));
   });
 
-  it('RESIDUAL: refund/payout recipient is confirmable by whoever guesses the wallet key (sim shows payout goes to the submitting key)', () => {
+  it('RESIDUAL: refund/payout recipient is confirmable by whoever guesses the wallet key (sim shows payout goes to the submitting key)', async () => {
     // The payout output's nonce is derived from the public pot nonce, and its
     // recipient is the submitting wallet; on chain the output is a commitment,
     // so this is a confirmation oracle, not a disclosure. Here we only pin the
     // simulator fact that the output recipient equals the caller's key.
-    const w = deploy();
-    const x = contribute(w, 0, t(3));
-    asAdmin(w).call('cancelCampaign');
+    const w = await deploy();
+    const x = await contribute(w, 0, t(3));
+    await asAdmin(w).call('cancelCampaign');
     const wallet = toHex(b32());
-    asRefunder(w, { [toHex(x.coin.nonce)]: x.secret }, wallet).call('refundContribution', x.coin.nonce);
-    const out = (w.sim.lastContext as unknown as {
-      currentZswapLocalState: { outputs: { recipient: { left: { bytes: Uint8Array } } }[] };
-    }).currentZswapLocalState.outputs[0]!;
+    await asRefunder(w, { [toHex(x.coin.nonce)]: x.secret }, wallet).call('refundContribution', x.coin.nonce);
+    const out = (w.sim.lastZswap() as unknown as { outputs: { recipient: { left: { bytes: Uint8Array } } }[] }).outputs[0]!;
     expect(toHex(out.recipient.left.bytes)).toBe(wallet);
     // …and the wallet key is still not in the public ledger.
     expect(findInPublicState(w.sim.ledger(), fromHex(wallet))).toBeNull();

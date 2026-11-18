@@ -4,7 +4,7 @@
 // provider / browser storage). It is never sent to the OpenPalm backend, the
 // AI service, or the chain. Each witness returns [unchangedState, value].
 
-import type { WitnessContext } from '@midnight-ntwrk/midnight-js-protocol/compact-runtime';
+import type { WitnessContext } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-runtime';
 import type { Ledger } from './managed/CampaignEscrow/contract/index.js';
 
 export type Hex = string;

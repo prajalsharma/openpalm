@@ -1,42 +1,43 @@
-// Node-only headless wallet for the Offer File PoC and the settler.
-// Same construction as testkit's FluentWalletBuilder.buildWithoutStarting()
-// (WalletSeeds → WalletFactory → WalletFacade), with one change: the facade's
-// proving service is injectable, so balancing (DUST spend proofs) works with
-// the Docker-free WASM prover. Never logs seeds or secret keys.
+// Node-only wallet helpers for the Offer File PoC, deploy scripts and the settler
+// (Ledger 9 / wallet-sdk 2). The wallet itself is MidnightWalletProvider
+// (../node/wallet.ts, adapted from midnight-examples). Never logs seeds or keys.
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import pino from 'pino';
+import { WebSocket } from 'ws';
+import * as Option from 'effect/Option';
 import {
-  DustSecretKey,
-  LedgerParameters,
   ZswapSecretKeys,
-  type CoinPublicKey,
-  type EncPublicKey,
   type FinalizedTransaction,
-} from '@midnight-ntwrk/ledger-v8';
+  type QualifiedShieldedCoinInfo,
+  type ZswapLocalState,
+} from '@midnight-ntwrk/midnight-js-protocol/v9';
 import {
-  InMemoryTransactionHistoryStorage,
   MidnightBech32m,
   ShieldedAddress,
   ShieldedCoinPublicKey,
   ShieldedEncryptionPublicKey,
-  WalletEntrySchema,
-  WalletFacade,
+  VariantState,
   createKeystore,
-  mergeWalletEntries,
-  type DefaultConfiguration,
   type FacadeState,
-  type UnshieldedKeystore,
-} from '@midnight-ntwrk/wallet-sdk';
-import { WalletFactory, WalletSeeds } from '@midnight-ntwrk/testkit-js';
-import type { ProvingService, UnboundTransaction } from '@midnight-ntwrk/wallet-sdk-capabilities/proving';
+} from '@midnightntwrk/wallet-sdk';
+import { V2Tag, type CoreWallet } from '@midnightntwrk/wallet-sdk-shielded/v2';
+import { WalletSeeds } from '@midnight-ntwrk/testkit-js';
 import * as Rx from 'rxjs';
+import type { NetworkId } from '@/lib/chain/types';
 import type { NetworkConfig } from '../config';
+import { MidnightWalletProvider, syncWallet, waitForNightThenDust } from '../node/wallet';
+import { envConfigOf } from '../node/session';
+import { finalizedFromHandle, unboundHandle, type UnboundTransaction } from '../handles';
+import type { PledgeWallet } from '../offers/build';
+
+(globalThis as { WebSocket?: unknown }).WebSocket ??= WebSocket;
 
 export interface WalletAddresses {
   shielded: string;
   unshielded: string;
-  coinPublicKey: CoinPublicKey;
-  encryptionPublicKey: EncPublicKey;
+  coinPublicKey: string;
+  encryptionPublicKey: string;
 }
 
 /** Read KEY from an env file; '' when absent/empty. */
@@ -46,32 +47,35 @@ export function readEnvKey(file: string, key: string): string {
   return line ? line.slice(key.length + 1).trim().replace(/^["']|["']$/g, '') : '';
 }
 
-/**
- * The seed in `file` under `key`; generates 32 random bytes and writes them
- * (mode 600) if missing. Returns { seed, created }. The caller must never print it.
- */
-export function loadOrCreateSeed(file: string, key = 'MIDNIGHT_SEED'): { seed: string; created: boolean } {
+/** Write KEY=value into an env file (mode 600), replacing an existing line. */
+export function writeEnvKey(file: string, key: string, value: string): void {
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const re = new RegExp(`^${key}=.*$`, 'm');
+  const next = re.test(text) ? text.replace(re, `${key}=${value}`) : `${text}${text.endsWith('\n') || !text ? '' : '\n'}${key}=${value}\n`;
+  writeFileSync(file, next, { mode: 0o600 });
+  chmodSync(file, 0o600);
+}
+
+/** The 32-byte hex secret under `key`; generated (and written, mode 600) when empty. Never print it. */
+export function loadOrCreateSecret(file: string, key: string): { value: string; created: boolean } {
   const existing = process.env[key]?.trim() || readEnvKey(file, key);
   if (existing) {
     if (!/^[0-9a-fA-F]{64}$/.test(existing)) throw new Error(`${key} must be 64 hex chars.`);
-    return { seed: existing.toLowerCase(), created: false };
+    return { value: existing.toLowerCase(), created: false };
   }
-  const seed = randomBytes(32).toString('hex');
-  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
-  const re = new RegExp(`^${key}=.*$`, 'm');
-  const next = re.test(text) ? text.replace(re, `${key}=${seed}`) : `${text}${text.endsWith('\n') || !text ? '' : '\n'}${key}=${seed}\n`;
-  writeFileSync(file, next, { mode: 0o600 });
-  chmodSync(file, 0o600);
-  return { seed, created: true };
+  const value = randomBytes(32).toString('hex');
+  writeEnvKey(file, key, value);
+  return { value, created: true };
 }
 
-export function seedsOf(seedHex: string) {
-  return WalletSeeds.fromMasterSeed(seedHex);
+export function loadOrCreateSeed(file: string, key = 'MIDNIGHT_SEED'): { seed: string; created: boolean } {
+  const r = loadOrCreateSecret(file, key);
+  return { seed: r.value, created: r.created };
 }
 
 /** Addresses derive from the seed alone (no network calls). */
 export function deriveAddresses(seedHex: string, networkId: string): WalletAddresses {
-  const seeds = seedsOf(seedHex);
+  const seeds = WalletSeeds.fromMasterSeed(seedHex);
   const zsk = ZswapSecretKeys.fromSeed(seeds.shielded);
   const shielded = MidnightBech32m.encode(
     networkId,
@@ -80,118 +84,94 @@ export function deriveAddresses(seedHex: string, networkId: string): WalletAddre
       ShieldedEncryptionPublicKey.fromHexString(zsk.encryptionPublicKey),
     ),
   ).asString();
-  const unshielded = createKeystore(seeds.unshielded, networkId).getBech32Address().asString();
+  const unshielded = createKeystore({ kind: 'schnorr', secret: seeds.unshielded }, networkId as never).getBech32Address().asString();
   return { shielded, unshielded, coinPublicKey: zsk.coinPublicKey, encryptionPublicKey: zsk.encryptionPublicKey };
 }
 
+/** Ledger 9 local Zswap state + spendable coins from a facade state (wallet-sdk 2 seals the core state per variant). */
+export function shieldedSnapshotOf(s: FacadeState): { localState: ZswapLocalState; coins: QualifiedShieldedCoinInfo[] } {
+  const core = Option.getOrThrowWith(VariantState.unwrapFor<CoreWallet>(s.shielded.state, V2Tag), () => new Error('shielded wallet is not on the Ledger 9 variant yet'));
+  return { localState: core.state as unknown as ZswapLocalState, coins: s.shielded.availableCoins.map((c) => c.coin as unknown as QualifiedShieldedCoinInfo) };
+}
+
+const isDone = (p: unknown) =>
+  !!p && typeof (p as { isStrictlyComplete?: () => boolean }).isStrictlyComplete === 'function' &&
+  (p as { isStrictlyComplete: () => boolean }).isStrictlyComplete();
+
 export class NodeWallet {
   private constructor(
-    readonly facade: WalletFacade,
-    readonly zswapSecretKeys: ZswapSecretKeys,
-    readonly dustSecretKey: DustSecretKey,
-    readonly keystore: UnshieldedKeystore,
+    readonly provider: MidnightWalletProvider,
+    readonly config: NetworkConfig,
     readonly addresses: WalletAddresses,
   ) {}
 
-  static async open(
-    seedHex: string,
-    c: NetworkConfig,
-    provingService?: ProvingService<UnboundTransaction>,
-  ): Promise<NodeWallet> {
-    const seeds = seedsOf(seedHex);
-    const config = {
-      indexerClientConnection: { indexerHttpUrl: c.indexer, indexerWsUrl: c.indexerWS },
-      provingServerUrl: new URL(c.proofServer),
-      networkId: c.networkId,
-      relayURL: new URL(c.nodeWS),
-      txHistoryStorage: new InMemoryTransactionHistoryStorage(WalletEntrySchema, mergeWalletEntries),
-      costParameters: { feeBlocksMargin: 5, additionalFeeOverhead: 1_000n, ledgerParams: LedgerParameters.initialParameters() },
-    } as unknown as DefaultConfiguration;
-    const keystore = createKeystore(seeds.unshielded, c.networkId);
-    const shielded = WalletFactory.createShieldedWallet(config as never, seeds.shielded);
-    const unshielded = WalletFactory.createUnshieldedWallet(config as never, keystore);
-    const dust = WalletFactory.createDustWallet(config as never, seeds.dust, {
-      ledgerParams: LedgerParameters.initialParameters(),
-      additionalFeeOverhead: 1_000n,
-      feeBlocksMargin: 5,
-    });
-    const facade = await WalletFacade.init({
-      configuration: config,
-      shielded: () => shielded,
-      unshielded: () => unshielded,
-      dust: () => dust,
-      ...(provingService ? { provingService: () => provingService } : {}),
-    });
-    const zsk = ZswapSecretKeys.fromSeed(seeds.shielded);
-    const dsk = DustSecretKey.fromSeed(seeds.dust);
-    await facade.start(zsk, dsk);
-    return new NodeWallet(facade, zsk, dsk, keystore, deriveAddresses(seedHex, c.networkId));
+  static async open(seedHex: string, c: NetworkConfig): Promise<NodeWallet> {
+    const logger = pino({ level: process.env.LOG_LEVEL ?? 'warn' });
+    const provider = await MidnightWalletProvider.build(logger, envConfigOf(c), { kind: 'seed', value: seedHex });
+    await provider.start();
+    return new NodeWallet(provider, c, deriveAddresses(seedHex, c.networkId));
+  }
+
+  get facade() {
+    return this.provider.wallet;
+  }
+  get keystore() {
+    return this.provider.unshieldedKeystore;
+  }
+  get zswapSecretKeys(): ZswapSecretKeys {
+    return this.provider.shieldedSecretKeys;
   }
 
   state(): Promise<FacadeState> {
     return Rx.firstValueFrom(this.facade.state());
   }
 
-  /** Wait until shielded+unshielded+dust report strictly complete sync. */
-  async waitSynced(timeoutMs: number, onTick?: (s: FacadeState) => void): Promise<FacadeState> {
-    const done = (p: unknown) =>
-      !!p && typeof (p as { isStrictlyComplete?: () => boolean }).isStrictlyComplete === 'function' &&
-      (p as { isStrictlyComplete: () => boolean }).isStrictlyComplete();
-    return Rx.firstValueFrom(
-      this.facade.state().pipe(
-        Rx.tap((s) => onTick?.(s)),
-        Rx.filter((s) => done(s.shielded.state.progress) && done(s.unshielded.progress) && done(s.dust.state.progress)),
-        Rx.timeout({ first: timeoutMs }),
-      ),
-    );
+  /** Sync all three sub-wallets (and save state to .wallet-state/). */
+  async waitSynced(timeoutMs: number): Promise<FacadeState> {
+    const logger = pino({ level: process.env.LOG_LEVEL ?? 'warn' });
+    return syncWallet(logger, this.facade, timeoutMs);
   }
 
-  /** Balance an UNBOUND proven tx with DUST (and any missing tokens), sign, bind. */
+  progressSummary(s: FacadeState) {
+    return { shielded: isDone(s.shielded.progress), unshielded: isDone(s.unshielded.progress), dust: isDone(s.dust.progress) };
+  }
+
+  /** Wait for NIGHT, register it for DUST and wait for usable DUST (tip-jar funding gate). */
+  async ensureDust(): Promise<void> {
+    const logger = pino({ level: process.env.LOG_LEVEL ?? 'info' });
+    await waitForNightThenDust(logger, this.facade, this.keystore, envConfigOf(this.config), this.config.faucet);
+  }
+
+  /** The wallet's local Zswap state (spend witnesses) and its spendable coins. */
+  async shieldedSnapshot(): Promise<{ localState: ZswapLocalState; coins: QualifiedShieldedCoinInfo[] }> {
+    return shieldedSnapshotOf(await this.state());
+  }
+
+  /** Balance an UNBOUND proven tx (DUST + any missing tokens), sign, bind. */
   async balance(tx: UnboundTransaction, ttl: Date = new Date(Date.now() + 30 * 60_000)): Promise<FinalizedTransaction> {
-    const recipe = await this.facade.balanceUnboundTransaction(
-      tx,
-      { shieldedSecretKeys: this.zswapSecretKeys, dustSecretKey: this.dustSecretKey },
-      { ttl },
-    );
-    const signed = await this.facade.signRecipe(recipe, (p) => this.keystore.signData(p));
-    return this.facade.finalizeRecipe(signed);
+    const answer = await this.provider.balanceTx(unboundHandle(tx) as never, ttl);
+    const bytes = answer instanceof Uint8Array ? answer : answer.serialize();
+    return finalizedFromHandle({ era: 'v9', serialize: () => bytes } as never);
   }
 
   submit(tx: FinalizedTransaction): Promise<string> {
-    return this.facade.submitTransaction(tx).then(String);
-  }
-
-  /** Self-transfer of `amount` (proves via the facade's proving service, pays DUST). */
-  async selfTransfer(tokenType: string, amount: bigint, ttl = new Date(Date.now() + 30 * 60_000)): Promise<FinalizedTransaction> {
-    const recipe = await this.facade.transferTransaction(
-      [{ type: 'shielded', outputs: [{ type: tokenType, receiverAddress: this.ownShieldedAddress(), amount }] }],
-      { shieldedSecretKeys: this.zswapSecretKeys, dustSecretKey: this.dustSecretKey },
-      { ttl, payFees: true },
-    );
-    const signed = await this.facade.signRecipe(recipe, (p) => this.keystore.signData(p));
-    return this.facade.finalizeRecipe(signed);
+    return this.provider.submitTx(tx);
   }
 
   ownShieldedAddress(): ShieldedAddress {
-    return new ShieldedAddress(
-      ShieldedCoinPublicKey.fromHexString(this.zswapSecretKeys.coinPublicKey),
-      ShieldedEncryptionPublicKey.fromHexString(this.zswapSecretKeys.encryptionPublicKey),
-    );
+    return this.provider.getShieldedAddress();
   }
 
   stop(): Promise<void> {
-    return this.facade.stop();
+    return this.provider.stop();
   }
 }
 
 /** Adapter: a synced NodeWallet as the PledgeWallet the offer builder needs. */
-export function pledgeWalletOf(w: NodeWallet, networkId: import('@/lib/chain/types').NetworkId) {
+export function pledgeWalletOf(w: NodeWallet, networkId: NetworkId): PledgeWallet {
   return {
     networkId,
     secretKeys: w.zswapSecretKeys,
-    async snapshot() {
-      const s = await w.state();
-      return { localState: s.shielded.state.state, coins: s.shielded.availableCoins.map((c) => c.coin) };
-    },
+    snapshot: () => w.shieldedSnapshot(),
   };
 }

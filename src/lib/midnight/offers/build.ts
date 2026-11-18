@@ -15,7 +15,7 @@ import {
   type UnprovenTransaction,
   type ZswapLocalState,
   type ZswapSecretKeys,
-} from '@midnight-ntwrk/ledger-v8';
+} from '@midnightntwrk/ledger-v9';
 import type { Hex, NetworkId } from '@/lib/chain/types';
 import type { CampaignTerms, PledgeReceipt } from '@/types/offers';
 import { decodeOffer, deriveLegs, encodeOffer, toDecodedOffer, type DecodedOfferWithTx } from './codec';

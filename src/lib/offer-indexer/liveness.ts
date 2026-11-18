@@ -22,7 +22,7 @@
 //     zswap-offerfiles-kernel research); it is not a chain parameter, so it
 //     cannot be measured — ROOT_WINDOW_SECONDS env overrides, flagged as such.
 //   * global_ttl (intent TTL bound): read from the latest block's
-//     `ledgerParameters` hex → ledger-v8 LedgerParameters.deserialize →
+//     `ledgerParameters` hex → ledger-v9 LedgerParameters.deserialize (Ledger 9, format ledger-parameters[v8]) →
 //     toString() exposes `global_ttl: Duration(<seconds>)`. That is measured.
 //     Without an indexer: OFFER_TTL_SECONDS env, flagged measured=false.
 //
@@ -165,7 +165,7 @@ export async function measureGlobalTtl(opts: { endpoints?: IndexerEndpoints | nu
   const hex = r.value.block.ledgerParameters;
   if (!hex) return { ttl: { ...ttlFromEnv(), note: 'unmeasured: block has no ledgerParameters' }, head };
   try {
-    const { LedgerParameters } = await import('@midnight-ntwrk/ledger-v8');
+    const { LedgerParameters } = await import('@midnightntwrk/ledger-v9');
     const params = LedgerParameters.deserialize(Uint8Array.from(Buffer.from(hex.replace(/^0x/, ''), 'hex')));
     const seconds = parseGlobalTtl(params.toString());
     if (seconds === null) return { ttl: { ...ttlFromEnv(), note: 'unmeasured: global_ttl not found in ledger parameters' }, head };
@@ -205,7 +205,7 @@ interface RawBlock {
 type EventDecoder = (rawHex: string) => { tag: string; nullifier?: string } | null;
 
 async function ledgerEventDecoder(): Promise<EventDecoder> {
-  const { Event } = await import('@midnight-ntwrk/ledger-v8');
+  const { Event } = await import('@midnightntwrk/ledger-v9');
   return (rawHex) => {
     try {
       const ev = Event.deserialize(Uint8Array.from(Buffer.from(rawHex.replace(/^0x/, ''), 'hex')));

@@ -8,10 +8,9 @@
 
 import type { ConnectedAPI, InitialAPI } from '@midnight-ntwrk/dapp-connector-api';
 import { deployContract, submitCallTx } from '@midnight-ntwrk/midnight-js-contracts';
-import { setNetworkId } from '@midnight-ntwrk/midnight-js-network-id';
-import { encodeCoinPublicKey, encodeShieldedCoinInfo } from '@midnight-ntwrk/midnight-js-protocol/compact-runtime';
-import { Transaction, createShieldedCoinInfo, rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/ledger';
-import type { FinalizedTxData, PublicDataProvider } from '@midnight-ntwrk/midnight-js-types';
+import { encodeCoinPublicKey, encodeShieldedCoinInfo } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-runtime';
+import { Transaction, createShieldedCoinInfo, rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/v9';
+import type { FinalizedTxRecord as FinalizedTxData, PublicDataProvider } from '@midnight-ntwrk/midnight-js-types';
 import { getMidnightConfig } from '@/lib/midnight/config';
 import {
   CompiledEscrow,
@@ -131,7 +130,6 @@ export class OpenPalmChainAdapter implements ChainAdapter {
 
   constructor() {
     this.network = this.config.networkId;
-    setNetworkId(this.network);
     this.tusdAddress = normalizeHex(process.env.NEXT_PUBLIC_TUSD_ADDRESS ?? '');
     // Optional: prove with a local proof server instead of the wallet.
     this.proofServerUrl = process.env.NEXT_PUBLIC_PROOF_SERVER_URL || undefined;
@@ -166,9 +164,9 @@ export class OpenPalmChainAdapter implements ChainAdapter {
       const escrowPrivate = memoryPrivateStateProvider<CampaignPrivateState>();
       const registryPrivate = memoryPrivateStateProvider<ReturnType<typeof createRegistryPrivateStateB>>();
       const [escrow, token, registry] = await Promise.all([
-        createBrowserProviders(api, keys, ESCROW_ZK_PATH, publicData, escrowPrivate, this.proofServerUrl),
-        createBrowserProviders(api, keys, TOKEN_ZK_PATH, publicData, memoryPrivateStateProvider(), this.proofServerUrl),
-        createBrowserProviders(api, keys, REGISTRY_ZK_PATH, publicData, registryPrivate as never, this.proofServerUrl),
+        createBrowserProviders(api, keys, ESCROW_ZK_PATH, publicData, escrowPrivate, this.proofServerUrl, this.network),
+        createBrowserProviders(api, keys, TOKEN_ZK_PATH, publicData, memoryPrivateStateProvider(), this.proofServerUrl, this.network),
+        createBrowserProviders(api, keys, REGISTRY_ZK_PATH, publicData, registryPrivate as never, this.proofServerUrl, this.network),
       ]);
       this.conn = {
         api,
@@ -190,7 +188,7 @@ export class OpenPalmChainAdapter implements ChainAdapter {
   }
 
   async disconnect(): Promise<void> {
-    if (this.conn) await this.conn.escrowPrivate.clear();
+    if (this.conn) await this.conn.escrowPrivate.clearAll();
     this.conn = null;
     this.session = null;
   }
@@ -361,8 +359,7 @@ export class OpenPalmChainAdapter implements ChainAdapter {
       ...(ids[3] ? { beneficiarySecretKey: sk(ids[3]) } : {}),
       refundSecrets,
     });
-    c.escrowPrivate.setContractAddress(address);
-    await c.escrowPrivate.set(ESCROW_PRIVATE_STATE_ID, ps);
+    await c.escrowPrivate.forContract(address).set(ESCROW_PRIVATE_STATE_ID, ps);
   }
 
   private async readOrThrow(address: Hex): Promise<CampaignOnChainState> {
@@ -708,8 +705,7 @@ export class OpenPalmChainAdapter implements ChainAdapter {
     const addr = normalizeHex(terms.registryAddress);
     return this.run(onStage, async (stage) => {
       const c = this.requireConn();
-      c.registryPrivate.setContractAddress(addr);
-      await c.registryPrivate.set(REGISTRY_PRIVATE_STATE_ID_B, createRegistryPrivateStateB());
+      await c.registryPrivate.forContract(addr).set(REGISTRY_PRIVATE_STATE_ID_B, createRegistryPrivateStateB());
       const out = await submitCallTx(withStages(c.registry, stage), {
         compiledContract: CompiledRegistry,
         contractAddress: addr,

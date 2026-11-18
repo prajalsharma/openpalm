@@ -34,7 +34,7 @@
 //    self-addressed outputs; the pay coin being funded by their inputs) is
 //    enforced by the ledger on the MERGED transaction, not by this contract.
 
-pragma language_version 0.23;
+pragma language_version 0.28;
 import CompactStandardLibrary;
 
 export enum CampaignStatus {

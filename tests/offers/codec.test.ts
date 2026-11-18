@@ -14,7 +14,7 @@ import {
   createShieldedCoinInfo,
   sampleRawTokenType,
   type QualifiedShieldedCoinInfo,
-} from '@midnight-ntwrk/ledger-v8';
+} from '@midnightntwrk/ledger-v9';
 import { describe, expect, it } from 'vitest';
 import {
   OfferCodecError,

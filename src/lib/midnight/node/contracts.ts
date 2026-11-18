@@ -1,6 +1,6 @@
 // Node-only compiled-contract handles with absolute ZK asset paths (as in the
 // tip-jar's contract/index.ts).
-import { CompiledContract } from '@midnight-ntwrk/midnight-js-protocol/compact-js';
+import { CompiledContract } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-js';
 import { Contract as EscrowContract } from '../../../../contracts/managed/CampaignEscrow/contract/index.js';
 import { Contract as TokenContract } from '../../../../contracts/managed/MockShieldedUSD/contract/index.js';
 import { witnesses } from '../../../../contracts/witnesses';
