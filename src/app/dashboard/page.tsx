@@ -28,11 +28,16 @@ export default async function DashboardPage() {
         title="Dashboard"
         description={profile ? `Signed in as ${profile.displayName}.` : 'Givers need no account. Your pledges are kept in this browser.'}
         actions={
-          profile?.role === 'reviewer' || profile?.role === 'admin' ? (
-            <ButtonLink href="/review" variant="secondary">Open reviews</ButtonLink>
-          ) : !profile ? (
+          !profile ? (
             <ButtonLink href="/sign-in?next=/dashboard" variant="secondary">Organiser sign in</ButtonLink>
-          ) : null
+          ) : (
+            <>
+              {profile.role === 'reviewer' || profile.role === 'admin' ? (
+                <ButtonLink href="/review" variant="secondary">Open reviews</ButtonLink>
+              ) : null}
+              <ButtonLink href="/dashboard/account" variant="ghost">Account</ButtonLink>
+            </>
+          )
         }
       />
 

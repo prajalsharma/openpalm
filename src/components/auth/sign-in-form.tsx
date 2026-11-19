@@ -8,7 +8,7 @@ import { Notice } from '@/components/ui/notice';
 
 type State = { phase: 'idle' } | { phase: 'sending' } | { phase: 'sent'; email: string } | { phase: 'error'; message: string };
 
-export function SignInForm({ next }: { next?: string }) {
+export function SignInForm({ next, submitLabel = 'Email me a sign-in link', variant = 'primary' }: { next?: string; submitLabel?: string; variant?: 'primary' | 'secondary' }) {
   const id = useId();
   const [email, setEmail] = useState('');
   const [state, setState] = useState<State>({ phase: 'idle' });
@@ -44,11 +44,14 @@ export function SignInForm({ next }: { next?: string }) {
         setInvalid(null);
         setState({ phase: 'sending' });
         try {
-          const { createClient } = await import('@/lib/supabase/client');
-          const redirect = new URL('/auth/callback', window.location.origin);
-          if (next && next.startsWith('/')) redirect.searchParams.set('next', next);
-          const { error } = await createClient().auth.signInWithOtp({ email: value, options: { emailRedirectTo: redirect.toString() } });
-          if (error) setState({ phase: 'error', message: error.message || "We couldn't send the link. Retry in a moment." });
+          const res = await fetch('/api/auth/email', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ email: value, next }),
+          });
+          const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+          if (!res.ok) setState({ phase: 'error', message: json.error?.message || "We couldn't send the link. Retry in a moment." });
           else setState({ phase: 'sent', email: value });
         } catch {
           setState({ phase: 'error', message: "Sign-in isn't available right now. Retry in a moment." });
@@ -69,8 +72,8 @@ export function SignInForm({ next }: { next?: string }) {
         />
       </Field>
       {state.phase === 'error' ? <Notice tone="danger" role="alert">{state.message}</Notice> : null}
-      <Button type="submit" className="w-full" size="lg" loading={state.phase === 'sending'}>
-        Email me a sign-in link
+      <Button type="submit" className="w-full" size="lg" variant={variant} loading={state.phase === 'sending'}>
+        {submitLabel}
       </Button>
     </form>
   );

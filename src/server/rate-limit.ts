@@ -62,3 +62,16 @@ export const publicReadLimiter = new RateLimiter(120, 60_000);
 export const relayLimiter = new RateLimiter(10, 10 * 60_000);
 /** POST /api/campaigns/[id]/settle: 6 per 10 minutes per user. */
 export const settleLimiter = new RateLimiter(6, 10 * 60_000);
+
+// ───────── Sign-in (per IP; email links also per address) ─────────
+/** POST /api/auth/wallet/nonce: 10 per minute. */
+export const walletNonceLimiter = new RateLimiter(10, 60_000);
+/** POST /api/auth/wallet/verify: 10 per minute. */
+export const walletVerifyLimiter = new RateLimiter(10, 60_000);
+/** POST /api/auth/privy: 10 per minute. */
+export const privyLimiter = new RateLimiter(10, 60_000);
+/** POST /api/auth/email (magic link): 5 per 10 minutes per IP, 3 per 10 minutes per address. */
+export const magicLinkIpLimiter = new RateLimiter(5, 10 * 60_000);
+export const magicLinkEmailLimiter = new RateLimiter(3, 10 * 60_000);
+/** Account changes (link, unlink, sign out everywhere): 20 per 10 minutes per user. */
+export const accountChangeLimiter = new RateLimiter(20, 10 * 60_000);

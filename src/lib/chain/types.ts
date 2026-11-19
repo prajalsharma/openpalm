@@ -52,6 +52,9 @@ export type Role = 'organizer' | 'admin' | 'reviewer' | 'beneficiary';
 export type ChainErrorCode =
   | 'WALLET_NOT_FOUND' // no Midnight wallet injected
   | 'WALLET_REJECTED' // user declined in the wallet
+  | 'WALLET_LOCKED' // wallet is locked
+  | 'WALLET_TIMEOUT' // wallet did not answer connect()
+  | 'UNSUPPORTED_WALLET' // wallet speaks an unsupported DApp Connector API version
   | 'NOT_CONNECTED'
   | 'WRONG_NETWORK'
   | 'INSUFFICIENT_FUNDS' // not enough tUSD or DUST
@@ -93,6 +96,12 @@ export type OnStage = (stage: TxStage) => void;
 export interface WalletSession {
   network: NetworkId;
   walletName: string;
+  /** Key under window.midnight (see lib/chain/discovery). */
+  walletId?: string;
+  /** https: or data:image/ URL, safe for <img src>. */
+  walletIcon?: string | null;
+  /** Bech32m unshielded address, for display only. */
+  unshieldedAddress?: string | null;
   /** Bech32m shielded address, for display only. */
   shieldedAddress: string;
   coinPublicKey: Hex;
@@ -208,7 +217,8 @@ export interface ChainAdapter {
 
   // Wallet
   isWalletAvailable(): boolean;
-  connect(): Promise<Result<WalletSession>>;
+  /** Connect a specific wallet (id from listWallets()), or the first supported one. */
+  connect(walletId?: string): Promise<Result<WalletSession>>;
   disconnect(): Promise<void>;
   getSession(): WalletSession | null;
   refreshSession(): Promise<Result<WalletSession>>;

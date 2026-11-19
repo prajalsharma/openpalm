@@ -21,7 +21,7 @@ const MINT_AMOUNT = parseTusd('500') ?? 0n;
  * `feeFree` = the action costs the user no network fee (pledges), so the DUST notice is hidden.
  */
 export function WalletPanel({ need, compact, feeFree }: { need?: bigint; compact?: boolean; feeFree?: boolean }) {
-  const { status, session, error, connect, refresh, adapter } = useWallet();
+  const { status, session, error, openPicker, refresh, adapter } = useWallet();
   const mint = useTx<TxRef>();
   const [minted, setMinted] = useState(false);
 
@@ -33,14 +33,14 @@ export function WalletPanel({ need, compact, feeFree }: { need?: bigint; compact
             error={error}
             action={
               error.code !== 'WALLET_NOT_FOUND' ? (
-                <Button size="sm" variant="secondary" onClick={() => void connect()}>
+                <Button size="sm" variant="secondary" onClick={openPicker}>
                   Retry
                 </Button>
               ) : undefined
             }
           />
         ) : null}
-        <Button className="w-full" variant={compact ? 'secondary' : 'primary'} loading={status === 'connecting'} onClick={() => void connect()}>
+        <Button className="w-full" variant={compact ? 'secondary' : 'primary'} loading={status === 'connecting'} onClick={openPicker}>
           <Wallet aria-hidden />
           {status === 'connecting' ? 'Connecting…' : 'Connect wallet'}
         </Button>

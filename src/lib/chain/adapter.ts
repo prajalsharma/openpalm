@@ -6,7 +6,9 @@
 // on publicDataProvider.watchForTxData), and returns that real TxRef.
 'use client';
 
-import type { ConnectedAPI, InitialAPI } from '@midnight-ntwrk/dapp-connector-api';
+import type { ConnectedAPI } from '@midnight-ntwrk/dapp-connector-api';
+import { connectWallet, listWallets, rememberWallet, WalletConnectError } from './discovery';
+import { networkLabel } from '@/lib/auth/siwm';
 import { deployContract, submitCallTx } from '@midnight-ntwrk/midnight-js-contracts';
 import { setNetworkId } from '@midnight-ntwrk/midnight-js-network-id';
 import { encodeCoinPublicKey, encodeShieldedCoinInfo } from '@midnight-ntwrk/midnight-js-protocol/compact-runtime';
@@ -71,7 +73,10 @@ const MAX_MINT = 1_000_000_000n;
 
 interface Connection {
   api: ConnectedAPI;
+  walletId: string;
   walletName: string;
+  walletIcon: string | null;
+  unshieldedAddress: string | null;
   keys: WalletKeys & { shieldedAddress: string };
   indexerUrl: string;
   publicData: PublicDataProvider;
@@ -80,18 +85,6 @@ interface Connection {
   registry: AnyProviders;
   registryPrivate: ReturnType<typeof memoryPrivateStateProvider<ReturnType<typeof createRegistryPrivateStateB>>>;
   escrowPrivate: ReturnType<typeof memoryPrivateStateProvider<CampaignPrivateState>>;
-}
-
-function detectWallets(): InitialAPI[] {
-  if (typeof window === 'undefined' || !window.midnight) return [];
-  const seen = new Set<InitialAPI>();
-  const out: InitialAPI[] = [];
-  for (const api of Object.values(window.midnight)) {
-    if (api == null || typeof api.connect !== 'function' || seen.has(api)) continue;
-    seen.add(api);
-    out.push(api);
-  }
-  return out;
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -140,27 +133,35 @@ export class OpenPalmChainAdapter implements ChainAdapter {
   // ───────── wallet ─────────
 
   isWalletAvailable(): boolean {
-    return detectWallets().length > 0;
+    return listWallets().some((w) => w.supported);
   }
 
-  async connect(): Promise<Result<WalletSession>> {
-    const wallet = detectWallets()[0];
-    if (!wallet) return fail('WALLET_NOT_FOUND', 'No Midnight wallet found. Install Lace with Midnight enabled.');
+  async connect(walletId?: string): Promise<Result<WalletSession>> {
+    const wallets = listWallets().filter((w) => w.supported);
+    const chosen = walletId ? listWallets().find((w) => w.id === walletId) : wallets[0];
+    if (!chosen) {
+      return walletId
+        ? fail('WALLET_NOT_FOUND', 'That wallet is not installed in this browser.')
+        : fail('WALLET_NOT_FOUND', 'No Midnight wallet found. Install 1AM or Lace.');
+    }
     let api: ConnectedAPI;
     try {
-      api = await wallet.connect(this.network);
+      ({ api } = await connectWallet(chosen.id, this.network, networkLabel(this.network)));
     } catch (e) {
-      const err = toChainError(e, 'The wallet did not connect.');
-      if (err.code === 'UNKNOWN' && /network/i.test(err.detail ?? '')) {
-        return fail('WRONG_NETWORK', `Switch your wallet to the ${this.network} network.`, err.detail);
-      }
-      return { ok: false, error: err };
+      const w = e instanceof WalletConnectError ? e : null;
+      const code = w?.code;
+      const mapped =
+        code === 'NOT_FOUND' ? 'WALLET_NOT_FOUND'
+        : code === 'LOCKED' ? 'WALLET_LOCKED'
+        : code === 'REJECTED' ? 'WALLET_REJECTED'
+        : code === 'WRONG_NETWORK' ? 'WRONG_NETWORK'
+        : code === 'UNSUPPORTED_VERSION' ? 'UNSUPPORTED_WALLET'
+        : code === 'TIMEOUT' ? 'WALLET_TIMEOUT'
+        : 'UNKNOWN';
+      return fail(mapped, w?.message ?? 'The wallet did not connect.', w?.detail);
     }
     try {
       const cfg = await api.getConfiguration();
-      if (cfg.networkId !== this.network) {
-        return fail('WRONG_NETWORK', `Your wallet is on ${cfg.networkId}. Switch it to ${this.network}.`);
-      }
       const keys = await walletKeys(api, this.network);
       const publicData = browserPublicDataProvider(cfg.indexerUri, cfg.indexerWsUri);
       const escrowPrivate = memoryPrivateStateProvider<CampaignPrivateState>();
@@ -172,7 +173,10 @@ export class OpenPalmChainAdapter implements ChainAdapter {
       ]);
       this.conn = {
         api,
-        walletName: wallet.name || 'Midnight wallet',
+        walletId: chosen.id,
+        walletName: chosen.name,
+        walletIcon: chosen.icon,
+        unshieldedAddress: await api.getUnshieldedAddress().then((r) => r.unshieldedAddress, () => null),
         keys,
         indexerUrl: cfg.indexerUri,
         publicData,
@@ -182,6 +186,7 @@ export class OpenPalmChainAdapter implements ChainAdapter {
         registryPrivate,
         escrowPrivate,
       };
+      rememberWallet(chosen.id);
       return this.refreshSession();
     } catch (e) {
       this.conn = null;
@@ -208,6 +213,9 @@ export class OpenPalmChainAdapter implements ChainAdapter {
       this.session = {
         network: this.network,
         walletName: c.walletName,
+        walletId: c.walletId,
+        walletIcon: c.walletIcon,
+        unshieldedAddress: c.unshieldedAddress,
         shieldedAddress: c.keys.shieldedAddress,
         coinPublicKey: normalizeHex(c.keys.coinPublicKey),
         tusdBalance: color ? (balances[color] ?? 0n) : 0n,

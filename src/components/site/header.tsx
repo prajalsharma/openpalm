@@ -8,6 +8,8 @@ import type { Profile } from '@/types/domain';
 import { Logo } from './logo';
 import { cn } from '@/lib/ui/cn';
 import { ButtonLink } from '@/components/ui/button';
+import { WalletChip } from '@/components/chain/wallet-chip';
+import { AccountMenu } from './account-menu';
 
 type Me = { state: 'anon' } | { state: 'user'; profile: Profile };
 
@@ -48,8 +50,12 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
 
   async function signOut() {
     try {
-      const { createClient } = await import('@/lib/supabase/client');
-      await createClient().auth.signOut();
+      await fetch('/api/auth/sign-out', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ everywhere: false }),
+      });
     } finally {
       setSignedOut(true);
       router.refresh();
@@ -110,7 +116,7 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
               </Link>
             ))}
             <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-line px-2 pt-4">
-              <AccountArea me={me} onSignOut={signOut} />
+              <AccountArea me={me} onSignOut={signOut} inline />
             </div>
           </nav>
         </div>
@@ -119,10 +125,11 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
   );
 }
 
-function AccountArea({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
+function AccountArea({ me, onSignOut, inline }: { me: Me; onSignOut: () => void; inline?: boolean }) {
   if (me.state === 'anon')
     return (
       <>
+        <WalletChip />
         <Link href="/sign-in" className="rounded-full px-3 py-2 text-sm font-semibold text-ink-3 transition-colors duration-150 hover:text-accent-ink">
           Sign in
         </Link>
@@ -133,15 +140,22 @@ function AccountArea({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     );
   return (
     <>
+      <WalletChip />
       <ButtonLink href="/create" size="sm">
         Start a campaign
       </ButtonLink>
-      <span className="max-w-40 truncate text-sm text-ink-2" title={me.profile.email ?? undefined}>
-        {me.profile.displayName}
-      </span>
-      <button type="button" onClick={onSignOut} className="rounded-full px-2 py-1 text-sm font-semibold text-ink-3 underline-offset-4 hover:text-ink hover:underline">
-        Sign out
-      </button>
+      {inline ? (
+        <>
+          <Link href="/dashboard/account" className="rounded-full px-2 py-1 text-sm font-semibold text-ink-3 hover:text-ink">
+            Account
+          </Link>
+          <button type="button" onClick={onSignOut} className="rounded-full px-2 py-1 text-sm font-semibold text-ink-3 underline-offset-4 hover:text-ink hover:underline">
+            Sign out
+          </button>
+        </>
+      ) : (
+        <AccountMenu name={me.profile.displayName || 'Account'} onSignOut={onSignOut} />
+      )}
     </>
   );
 }
