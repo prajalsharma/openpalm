@@ -39,6 +39,8 @@ const MIDNIGHT_SERVER_EXTERNALS = [
   'ws',
 ];
 
+const PRIVY_UNUSED_MODULES = ['@stripe/crypto', '@solana-program/system', '@solana-program/token', '@farcaster/mini-app-solana'];
+
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   reactStrictMode: true,
@@ -50,8 +52,12 @@ const nextConfig: NextConfig = {
       topLevelAwait: true,
       layers: true,
     };
+    // Privy (sign-in only; a lazy chunk) statically references its fiat on-ramp and Solana
+    // funding screens. We use neither (no embedded wallets, no funding), and their optional
+    // peers resolve to incompatible versions, so they are stubbed out of both bundles.
+    config.resolve = config.resolve ?? {};
+    config.resolve.alias = { ...(config.resolve.alias ?? {}), ...Object.fromEntries(PRIVY_UNUSED_MODULES.map((m) => [m, false])) };
     if (!isServer) {
-      config.resolve = config.resolve ?? {};
       config.resolve.alias = {
         ...(config.resolve.alias ?? {}),
         // Named `WebSocket` export the indexer provider needs (see the shim).

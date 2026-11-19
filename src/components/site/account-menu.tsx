@@ -90,9 +90,10 @@ export function AccountMenu({ name, onSignOut }: { name: string; onSignOut: () =
         aria-controls={open ? `${id}-menu` : undefined}
         onClick={() => (open ? setOpen(false) : setOpen(true))}
         onKeyDown={onButtonKey}
-        className="inline-flex h-9 max-w-48 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-sunken hover:text-ink aria-expanded:bg-sunken aria-expanded:text-ink"
+        className="inline-flex h-9 max-w-36 items-center whitespace-nowrap gap-1 rounded-full px-2.5 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:bg-sunken hover:text-ink aria-expanded:bg-sunken aria-expanded:text-ink"
       >
-        <span className="truncate">{name}</span>
+        <UserRound aria-hidden className="hidden size-4 shrink-0 lg:max-xl:block" />
+        <span className="truncate lg:max-xl:sr-only">{name}</span>
         <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-ink-3 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
       </button>
       <AnimatePresence>

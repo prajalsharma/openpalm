@@ -54,7 +54,7 @@ export function useMidnightSignIn(intent: 'signin' | 'link', next: string | unde
       busyId={busyId}
       error={error}
       title={intent === 'link' ? 'Link a Midnight wallet' : 'Sign in with Midnight'}
-      description="Your wallet signs a short message. No transaction, no fee."
+      description="Pick your wallet, then approve the message it shows."
       showDemo={intent === 'signin'}
     />
   ) : null;
@@ -106,7 +106,7 @@ export function SignInOptions({ next, walletEnabled, privyAppId }: { next?: stri
           <Wallet aria-hidden />
           Sign in with Midnight
         </Button>
-        <p className="text-sm text-ink-3">{walletEnabled ? '1AM or Lace. Your wallet signs a message; nothing is sent.' : 'Wallet sign-in is not switched on yet. Use another option for now.'}</p>
+        <p className="text-sm text-ink-3">{walletEnabled ? '1AM or Lace. Your wallet signs a short message. No transaction, no fee.' : 'Wallet sign-in is not switched on yet. Use another option for now.'}</p>
         {midnight.picker}
       </section>
 

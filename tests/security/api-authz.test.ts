@@ -257,7 +257,9 @@ describe('API routes: authorization gates present (static)', () => {
   });
 
   it('every route that uses the service-role client also authenticates, except the documented public ones', () => {
-    const PUBLIC = new Set(['transactions', 'campaigns/[id]/activity', 'chain/state/[address]']);
+    // Sign-in endpoints run before there is a session: they authenticate the caller themselves
+    // (wallet signature over a single-use nonce, or a verified Privy token). See tests/api/auth-*.test.ts.
+    const PUBLIC = new Set(['transactions', 'campaigns/[id]/activity', 'chain/state/[address]', 'auth/wallet/nonce', 'auth/wallet/verify', 'auth/privy']);
     const walk = (d: string): string[] =>
       fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
         e.isDirectory() ? walk(path.join(d, e.name)) : e.name === 'route.ts' ? [path.relative(API, d)] : [],

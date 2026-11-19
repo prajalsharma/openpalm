@@ -10,7 +10,7 @@ import { clientKey, enforceRateLimit, walletVerifyLimiter } from '@/server/rate-
 import { auditSignIn, linkIdentity, resolveAccount, startSession, type VerifiedIdentity } from '@/server/signin/accounts';
 import { assertSameOrigin, currentUserId, requestOrigin, serverClient } from '@/server/signin/request';
 import { defaultVerifyDeps, verifyWalletSignIn, walletSignInDisabled, walletSignInEnabled } from '@/server/signin/wallet';
-import { shortAddress } from '@/lib/auth/siwm';
+import { compactAddress, shortAddress } from '@/lib/auth/siwm';
 import { sanitizeNext } from '@/lib/auth/redirect';
 import { expectedNetwork } from '@/lib/offer-indexer/codec';
 
@@ -48,7 +48,7 @@ export const POST = route(async (req: Request) => {
   );
 
   const short = shortAddress(fields.address);
-  const identity: VerifiedIdentity = { provider: 'midnight', subject: fields.address, label: short, displayName: short };
+  const identity: VerifiedIdentity = { provider: 'midnight', subject: fields.address, label: short, displayName: compactAddress(fields.address) };
 
   if (linkTo) {
     await linkIdentity(admin, linkTo, identity);

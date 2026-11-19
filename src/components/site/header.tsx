@@ -62,6 +62,9 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
     }
   }
 
+  // On desktop, Dashboard lives in the profile menu (keeps the row on one line).
+  const desktopLinks = me.state === 'user' ? links.filter((l) => l.href !== '/dashboard') : links;
+
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
@@ -72,13 +75,13 @@ export function SiteHeader({ profile }: { profile: Profile | null }) {
           <Logo size="header" />
         </Link>
         <nav aria-label="Main" className="hidden h-full flex-1 items-center gap-1 lg:flex">
-          {links.map((l) => (
+          {desktopLinks.map((l) => (
             <Link
               key={l.href}
               href={l.href}
               aria-current={active(l.href) ? 'page' : undefined}
               className={cn(
-                'rounded-full px-3 py-2 text-sm leading-5 font-semibold text-ink-3 transition-colors duration-200 hover:text-accent-ink',
+                'rounded-full px-3 py-2 text-sm leading-5 font-semibold whitespace-nowrap text-ink-3 transition-colors duration-200 hover:text-accent-ink',
                 active(l.href) && 'text-heading',
               )}
             >
@@ -130,7 +133,7 @@ function AccountArea({ me, onSignOut, inline }: { me: Me; onSignOut: () => void;
     return (
       <>
         <WalletChip />
-        <Link href="/sign-in" className="rounded-full px-3 py-2 text-sm font-semibold text-ink-3 transition-colors duration-150 hover:text-accent-ink">
+        <Link href="/sign-in" className="rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap text-ink-3 transition-colors duration-150 hover:text-accent-ink">
           Sign in
         </Link>
         <ButtonLink href="/create" size="sm">

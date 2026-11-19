@@ -105,3 +105,10 @@ export function shortAddress(address: string): string {
   const head = sep > 0 ? address.slice(0, Math.min(address.length, sep + 5)) : address.slice(0, 14);
   return address.length <= head.length + 6 ? address : `${head}…${address.slice(-4)}`;
 }
+
+/** Very short form for tight spaces (header, display names): "at9y…r6rj". */
+export function compactAddress(address: string): string {
+  const sep = address.lastIndexOf('1');
+  const data = sep > 0 ? address.slice(sep + 1) : address;
+  return data.length <= 10 ? data : `${data.slice(0, 4)}…${data.slice(-4)}`;
+}
