@@ -47,6 +47,3 @@ export function TransitionLink({ href, onClick, ...props }: ComponentProps<typeo
   }
   return <Link href={href} onClick={handle} {...props} />;
 }
-
-/** CSS view-transition-name for a campaign element shared between card and page. */
-export const vtName = (kind: 'cover' | 'title', slug: string) => `${kind}-${slug.replace(/[^a-z0-9-]/gi, '')}`.slice(0, 80);

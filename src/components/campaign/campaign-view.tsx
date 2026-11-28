@@ -16,7 +16,7 @@ import { PledgePanel } from '@/components/pledge/pledge-panel';
 import { categoryLabel, VERIFICATION } from '@/lib/ui/labels';
 import { TUSD_DISCLAIMER } from '@/lib/ui/format';
 import { coverFacts, DEMO_LABEL } from '@/lib/ui/campaign-meta';
-import { vtName } from '@/components/motion/view-transition';
+import { vtName } from '@/lib/ui/vt-name';
 import { WhoSeesWhat } from './who-sees-what';
 import { PhotoCredit } from './photo-cover';
 import { photoFor } from '@/lib/ui/campaign-photos';

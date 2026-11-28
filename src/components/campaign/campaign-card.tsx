@@ -1,4 +1,5 @@
-import { TransitionLink, vtName } from '@/components/motion/view-transition';
+import { TransitionLink } from '@/components/motion/view-transition';
+import { vtName } from '@/lib/ui/vt-name';
 import { coverFacts } from '@/lib/ui/campaign-meta';
 import type { ReactNode } from 'react';
 import type { Campaign } from '@/types/domain';
