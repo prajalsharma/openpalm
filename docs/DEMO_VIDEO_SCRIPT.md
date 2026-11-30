@@ -1,86 +1,25 @@
-# Demo video script (3 minutes)
+# Demo video script (as produced)
 
-Record the browser at 1440 × 900 or larger with a screen recorder (QuickTime: File > New Screen Recording). Speak at a normal pace; each block's lines fit its time. Open every tab below before you start so nothing loads on camera. Do not show a wallet seed, a recovery phrase or your wallet's full address.
+Length 2:20, 1920x1080, 30 fps. Narration in a stock text-to-speech voice, with burned-in captions. Every figure in the first three scenes is from the sources cited on the site's /why page. The video file is kept locally and is not in this repository.
 
-Tabs to open first, in this order:
+| Time | Narration | On screen |
+|---|---|---|
+| 0:00 | In 2022, a crowdfunding site was hacked. Ninety-two thousand, eight hundred and forty-five donors. Names, emails, locations. All of it, public. | Counter to 92,845; leaked name, email and location rows. Source line: Vice (2022), CyberScoop (2022). |
+| 0:12 | In Russia, a man was sentenced to three years in prison. For donating sixteen euros. Investigators found him through the payment processor. | "3 years" for donating €16; 76 criminal cases. Source: Meduza (2025), Novaya Gazeta Europe (2025). |
+| 0:22 | And after every disaster, the fake appeals arrive. In one year, about ninety-six million dollars was lost to them. | Unverified appeal cards; $96M lost in 2024. Source: FBI IC3 (2025). |
+| 0:30 | So giving has two problems. Donors need privacy. Causes need proof. Today, you only get one. | Split screen: Privacy | Proof. "Today, you only get one." |
+| 0:39 | This is OpenPalm. Private giving. Public proof. Built on Midnight Network. | Logo, "Private giving. Public proof.", Built on Midnight Network. |
+| 0:45 | Here is the idea. A pledge is not a transfer. It is a signed, shielded promise, and the money stays in your wallet. | Wallet and campaign cards; a signed, shielded pledge slip moves while the coin stays in the wallet. |
+| 0:54 | So one coin can back three causes at once. Whichever is funded first uses it. The other two pledges simply end. Nothing to refund. | One coin, three lines to Nepal, Bhutan and Indonesia; Bhutan settles, the other two retract and are marked Ended. |
+| 1:04 | We ran exactly that on Midnight's test network. One hundred test dollars, pledged to Nepal, Bhutan and Indonesia. Bhutan settled, in a single transaction. The other two ended on their own. And no donor list was ever created. | Live pledge board at /offers: zoom to the Settled column showing 100 for Haa; settlement card with tx 2edcc170…0c3b0ffc, block 333,279; "Donor records created: 0". |
+| 1:20 | Every campaign page says what it is for, when it ends, and how the money reaches the organiser. And every claim links to the chain, so you can check it yourself. | Live Haa campaign page: what it is for, when it ends, how the money arrives, on-chain record. |
+| 1:30 | Midnight is what makes this possible. Campaign terms, reviewer votes and totals are public. Who gave stays shielded. And reviewers prove their role with a secret that never leaves their device. | Two columns: Public (terms, votes, totals, fingerprints) and Shielded (who gave, how much, what else they pledged to); reviewer secret stays on device. |
+| 1:43 | Pledges use our own test dollar, because Midnight has no shielded stablecoin yet. So we built a gateway. Public NIGHT tokens or USDM go in. A private token comes out, one for one. | tUSD chip (live on testnet); gateway diagram: NIGHT and USDM in, private token out, 1:1. Label: built and tested, not deployed yet. |
+| 1:57 | Four Compact contracts. Eight hundred and twenty-four passing tests. Three campaigns registered and approved on chain. And one real settlement. | 4 Compact contracts, 824 passing tests, 3 campaigns on chain, 1 real settlement. |
+| 2:06 | It runs on a test network, and no real money moves yet. But the hard part works. OpenPalm. Proof for every cause. Privacy where it protects people. | "Test network. No real money moves yet. But the hard part works." End card with the site address. |
 
-1. https://openpalm.vercel.app/why
-2. https://openpalm.vercel.app/
-3. https://openpalm.vercel.app/explore
-4. https://openpalm.vercel.app/campaign/nepal-trishuli-footbridge
-5. https://openpalm.vercel.app/verify/campaign/aaf791f21c303cd1245e41f841926c0f59fb8efd224bc5073a438bec5549beda
-6. https://preview.midnightexplorer.com/tx/c0060851b248dd2ebbb0b3a60ef1af1d932f348af00171367716c0ba10437619
-7. https://preview.midnightexplorer.com/contracts/540b93182cc1540100c99310c7be8b2581795912c230442dc1e9487f589fdf74
-8. https://github.com/prajalsharma/openpalm
+## What the video does not claim
 
-## 1. The problem (0:00–0:30)
-
-**Show:** tab 1, `/why`. Scroll slowly through the cited cases.
-
-**Say:**
-
-> "When you give to a cause online, two things go wrong. First, the platform keeps a list of everyone who gave. Those lists have been leaked, and people on them have been harassed and prosecuted. Second, after every disaster, appeals appear that nobody can check, and money goes missing. OpenPalm fixes both. Givers stay private. Everything else is public and checkable. It is built on Midnight Network."
-
-## 2. The product (0:30–2:00)
-
-**Show (0:30–0:50):** tab 2, the home page. Let the hero animation play once, then scroll to "How a pledge works".
-
-**Say:**
-
-> "A pledge on OpenPalm is a signed promise, not a transfer. The money stays in your wallet. You can pledge the same money to more than one cause. Whichever campaign is funded first uses it, and your other pledges end on their own."
-
-**Show (0:50–1:05):** tab 3, `/explore`. Hover one card, then click the Trishuli footbridge (or switch to tab 4).
-
-**Say:**
-
-> "These are three demonstration campaigns on Midnight's test network: Nepal, Bhutan and Indonesia. They use a test token with no value."
-
-**Show (1:05–1:40):** tab 4, the campaign page. Scroll in this order and pause on each heading: "What this campaign is for", "The need" with its figures and sources, "When this campaign ends", "How the money reaches the organiser".
-
-**Say:**
-
-> "Each campaign says plainly what it is for and where its facts come from. It says when it ends: when it reaches its target, or on its closing date, whichever comes first. If the date comes first, anyone whose pledge was settled is refunded in full. And it shows how the money moves: from your wallet, to the campaign's vault in the contract, to the organiser in one public withdrawal with a one percent fee. Three named reviewers approve or reject each stage of the work in public."
-
-**Show (1:40–2:00):** stay on tab 4. Scroll to "Who sees what", then to the pledge panel on the right.
-
-**Say:**
-
-> "This is the privacy line. The public sees totals, terms and reviewer decisions. Reviewers see the evidence files. Nobody sees who gave, because no donor list is ever created."
-
-If pledging from the site works when you record, connect your wallet here and make a 1 tUSD pledge while saying: "Here is a pledge from a Midnight wallet." If it does not, skip this and do not mention it.
-
-## 3. Proof on chain (2:00–2:30)
-
-**Show (2:00–2:10):** tab 4, scroll to "On-chain record". Click the "Campaign registered" transaction link (or switch to tab 6).
-
-**Say:**
-
-> "Nothing here asks for trust. This campaign's registration is a real transaction on Midnight's Preview network."
-
-**Show (2:10–2:20):** tab 6, the explorer transaction page. Then tab 7, the registry contract.
-
-**Say:**
-
-> "One shared contract holds every campaign: the terms, the reviewers' keys as commitments, and each approval. The reviewers' secrets stay on their own devices."
-
-**Show (2:20–2:30):** tab 5, the OpenPalm verify page for the same campaign.
-
-**Say:**
-
-> "And this verify page reads the same contract and shows it in plain words, with no account needed."
-
-## 4. What is next, and the business (2:30–3:00)
-
-**Show:** tab 8, the GitHub README. Scroll to "Honest status and limits", then "Business model".
-
-**Say:**
-
-> "Today this runs on the test network with our own test token, because Midnight does not yet have a private stablecoin. The contract takes the token per campaign, so one can be swapped in when it exists. OpenPalm earns a one percent fee when an organiser withdraws, taken by the contract, plus a plan for verified organisers. Next is faster proving, a real stablecoin, and private giving receipts. The code is open under Apache 2.0. Thank you."
-
-## Checklist before you upload
-
-- Length is three minutes or less.
-- No seed phrase, private key or full wallet address is visible at any point.
-- Every campaign shown carries the "Test-network demonstration" label.
-- You said "test network" and "test token" at least once.
-- Upload it yourself (for example as an unlisted YouTube video) and paste the link into the AKINDO submission. The video is not stored in the repository.
+- It says plainly that this is a test network and that no real money moves.
+- The gateway is labelled "built and tested, not deployed yet".
+- It shows no browser wallet pledge, because none has been completed against Preview.
