@@ -215,7 +215,9 @@ async function main() {
       }
 
       // c. publication: organizer evidence + 2-of-3 reviewer approvals
-      if (!c.evidence) {
+      // registerCampaign opens the publication round itself (over the metadata commitment),
+      // so the organiser submits nothing here; submitEvidence(3) is only for a re-submission after rejection.
+      if (process.env.DEMO_RESUBMIT_PUBLICATION === '1' && !c.evidence) {
         const sha = createHash('sha256').update(expected.metaCommitment, 'hex').digest();
         log(`${slug}: submitEvidence(publication)…`);
         c.evidence = await call({ organizerSecretKey: orgSecret }, 'submitEvidence', [fromHex(chainId), BigInt(PUBLICATION_SUBJECT), new Uint8Array(sha)]);
