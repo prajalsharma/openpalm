@@ -21,3 +21,10 @@ public/zk/
 .wallet-state/
 .claude/
 logs/
+
+# Submission material stays local: video, video script, slide deck
+docs/deck/
+docs/DEMO_VIDEO_SCRIPT.md
+*.mp4
+*.mov
+*.webm
