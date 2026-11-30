@@ -33,7 +33,7 @@ import { spentNullifiers } from './chain';
 const ROOT = process.cwd();
 const ENV = path.join(ROOT, '.env.local');
 const STATE = path.join(ROOT, 'scripts', 'poc', 'out', 'demo-state.json');
-const SLUGS = ['demo-nepal-trishuli-footbridge', 'demo-bhutan-haa-shelter-water', 'demo-aceh-clean-water'] as const;
+const SLUGS = ['nepal-trishuli-footbridge', 'bhutan-haa-shelter-water', 'aceh-clean-water'] as const;
 const GIVE = 100_000_000n; // 100 tUSD (6 decimals)
 // The campaign that settles. Default: Bhutan (target 250 tUSD), so a 100 tUSD settlement locks nothing
 // and all three demonstration campaigns stay open. Set DEMO_SETTLE_SLUG to choose another.

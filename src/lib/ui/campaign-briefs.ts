@@ -26,7 +26,7 @@ const GIVER_STEPS = [
 ];
 
 export const CAMPAIGN_BRIEFS: Record<string, CampaignBrief> = {
-  'demo-nepal-trishuli-footbridge': {
+  'nepal-trishuli-footbridge': {
     purpose: 'Rebuild one pedestrian footbridge so a village in the Trishuli corridor can reach its road, school and health post again.',
     shows: [
       {
@@ -48,7 +48,7 @@ export const CAMPAIGN_BRIEFS: Record<string, CampaignBrief> = {
     outcome: 'People who now face a long detour or a dangerous river crossing would get a safe walking route back.',
     forAGiver: GIVER_STEPS,
   },
-  'demo-bhutan-haa-shelter-water': {
+  'bhutan-haa-shelter-water': {
     purpose: 'Give flood-hit families in Haa somewhere dry to stay, and reconnect the village drinking-water line.',
     shows: [
       {
@@ -69,7 +69,7 @@ export const CAMPAIGN_BRIEFS: Record<string, CampaignBrief> = {
     outcome: 'Families whose homes cannot be used would have shelter, and the village would have safe water from its own line again.',
     forAGiver: GIVER_STEPS,
   },
-  'demo-aceh-clean-water': {
+  'aceh-clean-water': {
     purpose: 'Provide water filters, storage and hygiene kits to families living in evacuation camps after the Sumatra floods.',
     shows: [
       {

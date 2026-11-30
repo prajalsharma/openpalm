@@ -17,21 +17,21 @@ import { cn } from '@/lib/ui/cn';
  */
 const DEMOS = [
   {
-    seed: 'demo-nepal-trishuli-footbridge',
+    seed: 'nepal-trishuli-footbridge',
     region: 'Trishuli corridor, Nepal',
     category: 'Community',
     title: 'Footbridge, Trishuli corridor',
     line: 'Rebuild one pedestrian footbridge after the August 2026 flash flood, in three reviewed stages: survey, materials, construction.',
   },
   {
-    seed: 'demo-bhutan-haa-shelter-water',
+    seed: 'bhutan-haa-shelter-water',
     region: 'Haa, Bhutan',
     category: 'Emergency',
     title: 'Flood shelter and water supply, Haa',
     line: 'Temporary shelter and a restored drinking-water supply for families after the October 2025 flash floods.',
   },
   {
-    seed: 'demo-aceh-clean-water',
+    seed: 'aceh-clean-water',
     region: 'Aceh and North Sumatra, Indonesia',
     category: 'Humanitarian',
     title: 'Clean water for displaced families, Aceh',

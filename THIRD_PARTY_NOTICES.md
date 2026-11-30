@@ -28,8 +28,8 @@ Illustrative photos of each demonstration campaign's region (real places, not th
 
 | File | Subject | Author | Licence | Source | Changes |
 |---|---|---|---|---|---|
-| `demo-nepal-trishuli-footbridge.webp` | Trishuli River bridge at Malekhu, Nepal | Anup Sadi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Trishuli_River_bridge_at_Malekhu.jpg) | Cropped (date stamp removed), resized to 1600px, converted to WebP |
-| `demo-bhutan-haa-shelter-water.webp` | River in the Haa valley, Bhutan | Vinayaraj | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Haa_valley,_Ha_-_during_LGFC_-_Bhutan_2019_(18).jpg) | Resized to 1600px, converted to WebP |
-| `demo-aceh-clean-water.webp` | Rice fields in Gayo Lues, Aceh, Indonesia | a_rabin (via Flickr) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Gayo_Lues_rice_fields.jpg) | Resized to 1600px, converted to WebP |
+| `nepal-trishuli-footbridge.webp` | Trishuli River bridge at Malekhu, Nepal | Anup Sadi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Trishuli_River_bridge_at_Malekhu.jpg) | Cropped (date stamp removed), resized to 1600px, converted to WebP |
+| `bhutan-haa-shelter-water.webp` | River in the Haa valley, Bhutan | Vinayaraj | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Haa_valley,_Ha_-_during_LGFC_-_Bhutan_2019_(18).jpg) | Resized to 1600px, converted to WebP |
+| `aceh-clean-water.webp` | Rice fields in Gayo Lues, Aceh, Indonesia | a_rabin (via Flickr) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Gayo_Lues_rice_fields.jpg) | Resized to 1600px, converted to WebP |
 
 The two CC BY-SA images are adapted (cropped or resized); those adapted files are shared under the same licence, CC BY-SA 4.0.

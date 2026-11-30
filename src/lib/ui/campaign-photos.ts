@@ -15,8 +15,8 @@ export type CampaignPhoto = {
 export const PHOTO_CAPTION = 'Illustrative photo of the region';
 
 const PHOTOS: Record<string, CampaignPhoto> = {
-  'demo-nepal-trishuli-footbridge': {
-    src: '/campaigns/demo-nepal-trishuli-footbridge.webp',
+  'nepal-trishuli-footbridge': {
+    src: '/campaigns/nepal-trishuli-footbridge.webp',
     width: 1600,
     height: 960,
     blur: 'data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAADQAQCdASoQAAoAA4BaJZAAAxaHPHMqsAD+89DiQYZevGYl4rpyF999H5j3mCSTCG20n0AsDrgpObGGtJzITKunGszydlX1hwHE/aZbQAA=',
@@ -30,8 +30,8 @@ const PHOTOS: Record<string, CampaignPhoto> = {
       modified: 'Cropped (date stamp removed), resized, converted to WebP',
     },
   },
-  'demo-bhutan-haa-shelter-water': {
-    src: '/campaigns/demo-bhutan-haa-shelter-water.webp',
+  'bhutan-haa-shelter-water': {
+    src: '/campaigns/bhutan-haa-shelter-water.webp',
     width: 1600,
     height: 1200,
     blur: 'data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAADwAQCdASoQAAwAA4BaJZQAAu1ncC85xAAA/uKIMuNrs+2eePYLiH2MFXm9FaK9Dz4S/T6rRaDRgnm0kkOuW13W56jsMZRaOfLRhPlIAAA=',
@@ -45,8 +45,8 @@ const PHOTOS: Record<string, CampaignPhoto> = {
       modified: 'Resized, converted to WebP',
     },
   },
-  'demo-aceh-clean-water': {
-    src: '/campaigns/demo-aceh-clean-water.webp',
+  'aceh-clean-water': {
+    src: '/campaigns/aceh-clean-water.webp',
     width: 1600,
     height: 1200,
     blur: 'data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAADwAQCdASoQAAwAA4BaJbAC7AD0E8A7jgAA/qoYsiyYSApEmswTuJRDShntiqlwjKI9Atq3CzhmjmgfW5ynfw+N8HyZKp9AAAA=',

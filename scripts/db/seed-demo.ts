@@ -61,7 +61,7 @@ const COMMON_FAQ = [
 
 export const CAMPAIGNS: DemoCampaign[] = [
   {
-    slug: 'demo-nepal-trishuli-footbridge',
+    slug: 'nepal-trishuli-footbridge',
     title: 'Footbridge, Trishuli corridor',
     category: 'community',
     summary: `Demonstration: rebuild one pedestrian footbridge in the Trishuli corridor after the August 2026 flash flood. ${DEMO_NOTE}`,
@@ -106,7 +106,7 @@ export const CAMPAIGNS: DemoCampaign[] = [
     faq: COMMON_FAQ,
   },
   {
-    slug: 'demo-bhutan-haa-shelter-water',
+    slug: 'bhutan-haa-shelter-water',
     title: 'Flood shelter and water supply, Haa',
     category: 'emergency',
     summary: `Demonstration: temporary shelter and a restored drinking-water supply for families in Haa after the October 2025 flash floods. ${DEMO_NOTE}`,
@@ -141,7 +141,7 @@ export const CAMPAIGNS: DemoCampaign[] = [
     faq: COMMON_FAQ,
   },
   {
-    slug: 'demo-aceh-clean-water',
+    slug: 'aceh-clean-water',
     title: 'Clean water for displaced families, Aceh',
     category: 'humanitarian',
     summary: `Demonstration: water filters, storage and hygiene kits for families displaced by the Sumatra floods. ${DEMO_NOTE}`,

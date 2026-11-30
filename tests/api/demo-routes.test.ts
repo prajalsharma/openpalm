@@ -181,7 +181,7 @@ describe('GET /api/evidence/[id]/url on a sensitive campaign', () => {
 describe('scripts/db/seed-demo.ts', () => {
   it('content: demo-labelled, sourced over https, no real names, milestones sum to target, footbridge = 100 tUSD', async () => {
     const { CAMPAIGNS, DEMO_ORGANISER, DEMO_REVIEWERS } = await import('../../scripts/db/seed-demo');
-    expect(CAMPAIGNS.map((c) => c.slug)).toEqual(['demo-nepal-trishuli-footbridge', 'demo-bhutan-haa-shelter-water', 'demo-aceh-clean-water']);
+    expect(CAMPAIGNS.map((c) => c.slug)).toEqual(['nepal-trishuli-footbridge', 'bhutan-haa-shelter-water', 'aceh-clean-water']);
     expect(DEMO_ORGANISER.name).toBe('OpenPalm demo organiser');
     expect(DEMO_REVIEWERS.map((r) => r.name)).toEqual(['Demo reviewer 1', 'Demo reviewer 2', 'Demo reviewer 3']);
     for (const e of [DEMO_ORGANISER, ...DEMO_REVIEWERS]) expect(e.email).toMatch(/@demo\.openpalm\.invalid$/);

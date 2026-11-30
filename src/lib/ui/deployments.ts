@@ -1,7 +1,7 @@
 // Public, non-secret on-chain facts about the OpenPalm test deployment. Shown in the footer and on /verify.
 // Confirmed deployments (status SucceedEntirely) on the Preview test network, 17 Nov 2026.
 // Campaign registrations and reviewer approvals below were confirmed on 28 Nov 2026 (indexer read-back).
-// No settlement transaction exists yet; do not add one until it is confirmed.
+// One settlement exists (Haa, 30 Nov 2026, confirmed on the indexer). Add others only once confirmed.
 
 export const NETWORK_LABEL = 'Preview testnet';
 export const DEPLOYED_ON = '2026-11-17';
@@ -60,9 +60,15 @@ export const TEST_MINTS = [
 export const shortHex = (h: string) => (h.length > 14 ? `${h.slice(0, 6)}…${h.slice(-6)}` : h);
 
 /** A campaign's confirmed registry transactions, keyed by slug. Approvals are the publication review (2 of 3 needed). */
-export type CampaignRecord = { registerTx: string; registerBlock: number; approvals: { reviewer: string; tx: string; block: number }[] };
+export type CampaignRecord = {
+  registerTx: string;
+  registerBlock: number;
+  approvals: { reviewer: string; tx: string; block: number }[];
+  /** Confirmed settle transactions (indexer read-back). */
+  settlements?: { tx: string; block: number; amount: string; note: string }[];
+};
 export const CAMPAIGN_RECORDS: Record<string, CampaignRecord> = {
-  'demo-nepal-trishuli-footbridge': {
+  'nepal-trishuli-footbridge': {
     registerTx: 'c0060851b248dd2ebbb0b3a60ef1af1d932f348af00171367716c0ba10437619',
     registerBlock: 301891,
     approvals: [
@@ -70,15 +76,24 @@ export const CAMPAIGN_RECORDS: Record<string, CampaignRecord> = {
       { reviewer: 'Demo reviewer 2', tx: '13fe0e2d6729a1e2410228190922d47991e82100ede5dc9c7233c2d7153f6a43', block: 301932 },
     ],
   },
-  'demo-bhutan-haa-shelter-water': {
+  'bhutan-haa-shelter-water': {
     registerTx: 'c849e475d132e8f3fcecd345551395736853877f1a3f6e77280a75103768486f',
     registerBlock: 301978,
     approvals: [
       { reviewer: 'Demo reviewer 1', tx: '5836673ae71d50360646f63ba22b9fa01a5f4b793eb2d7470b63a44e7bec6bf9', block: 301995 },
       { reviewer: 'Demo reviewer 2', tx: '7cddc1e437b57d666ad57871bb139211562bec943e4c92a50300ab5feed56815', block: 302011 },
     ],
+    // 30 Nov 2026: one 100 tUSD coin was pledged to all three campaigns and settled here.
+    settlements: [
+      {
+        tx: '2edcc170a80c65ddca8de8c202e3f6fc7476c234679782a42dd329790c3b0ffc',
+        block: 333279,
+        amount: '100 tUSD',
+        note: 'One pledge, from a coin that was also pledged to the other two campaigns. Those two pledges ended when this one settled.',
+      },
+    ],
   },
-  'demo-aceh-clean-water': {
+  'aceh-clean-water': {
     registerTx: '2ce255c133bd134127a8c616b526d84a9ac55240f2088c7ffa6bc85c39870322',
     registerBlock: 302052,
     approvals: [

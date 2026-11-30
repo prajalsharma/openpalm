@@ -39,7 +39,7 @@ function campaign(i: number, p: Partial<Campaign>): Campaign {
 
 export const campaigns: Campaign[] = [
   campaign(1, {
-    slug: 'demo-nepal-trishuli-footbridge',
+    slug: 'nepal-trishuli-footbridge',
     title: 'Footbridge for Trishuli ward 4 after the August floods',
     category: 'emergency',
     summary: 'The August 2026 floods took the only footbridge on the Trishuli corridor. A steel suspension bridge reconnects 640 households to the school and the health post.',

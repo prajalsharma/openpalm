@@ -66,6 +66,14 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   reactStrictMode: true,
   serverExternalPackages: MIDNIGHT_SERVER_EXTERNALS,
+  // The demonstration campaigns were first published under demo-* slugs; keep those links working.
+  async redirects() {
+    return ['nepal-trishuli-footbridge', 'bhutan-haa-shelter-water', 'aceh-clean-water'].flatMap((slug) => [
+      { source: `/campaign/demo-${slug}`, destination: `/campaign/${slug}`, permanent: true },
+      { source: `/campaign/demo-${slug}/:path*`, destination: `/campaign/${slug}/:path*`, permanent: true },
+      { source: `/dashboard/campaign/demo-${slug}`, destination: `/dashboard/campaign/${slug}`, permanent: true },
+    ]);
+  },
   webpack: (config, { isServer, webpack }) => {
     config.experiments = {
       ...config.experiments,

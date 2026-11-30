@@ -19,9 +19,9 @@ Three demonstration campaigns are registered on the registry and approved by two
 
 | Campaign | Page | Registration transaction |
 |---|---|---|
-| Footbridge, Trishuli corridor (Nepal) | [open](https://openpalm.vercel.app/campaign/demo-nepal-trishuli-footbridge) | [`c0060851…437619`](https://preview.midnightexplorer.com/tx/c0060851b248dd2ebbb0b3a60ef1af1d932f348af00171367716c0ba10437619) |
-| Flood shelter and water supply, Haa (Bhutan) | [open](https://openpalm.vercel.app/campaign/demo-bhutan-haa-shelter-water) | [`c849e475…68486f`](https://preview.midnightexplorer.com/tx/c849e475d132e8f3fcecd345551395736853877f1a3f6e77280a75103768486f) |
-| Clean water for displaced families, Aceh (Indonesia) | [open](https://openpalm.vercel.app/campaign/demo-aceh-clean-water) | [`2ce255c1…870322`](https://preview.midnightexplorer.com/tx/2ce255c133bd134127a8c616b526d84a9ac55240f2088c7ffa6bc85c39870322) |
+| Footbridge, Trishuli corridor (Nepal) | [open](https://openpalm.vercel.app/campaign/nepal-trishuli-footbridge) | [`c0060851…437619`](https://preview.midnightexplorer.com/tx/c0060851b248dd2ebbb0b3a60ef1af1d932f348af00171367716c0ba10437619) |
+| Flood shelter and water supply, Haa (Bhutan) | [open](https://openpalm.vercel.app/campaign/bhutan-haa-shelter-water) | [`c849e475…68486f`](https://preview.midnightexplorer.com/tx/c849e475d132e8f3fcecd345551395736853877f1a3f6e77280a75103768486f) |
+| Clean water for displaced families, Aceh (Indonesia) | [open](https://openpalm.vercel.app/campaign/aceh-clean-water) | [`2ce255c1…870322`](https://preview.midnightexplorer.com/tx/2ce255c133bd134127a8c616b526d84a9ac55240f2088c7ffa6bc85c39870322) |
 
 These are demonstrations, not real appeals. The organiser and reviewers are test accounts, and tUSD has no monetary value.
 
@@ -29,7 +29,7 @@ These are demonstrations, not real appeals. The organiser and reviewers are test
 
 Without a wallet:
 
-1. Open a campaign page, for example the [Trishuli footbridge](https://openpalm.vercel.app/campaign/demo-nepal-trishuli-footbridge). It states what the campaign is for, when it ends, how the money reaches the organiser, and lists its on-chain record with explorer links.
+1. Open a campaign page, for example the [Trishuli footbridge](https://openpalm.vercel.app/campaign/nepal-trishuli-footbridge). It states what the campaign is for, when it ends, how the money reaches the organiser, and lists its on-chain record with explorer links.
 2. Open the public record at [/verify](https://openpalm.vercel.app/verify), or a campaign's record directly, for example [/verify/campaign/aaf791f2…](https://openpalm.vercel.app/verify/campaign/aaf791f21c303cd1245e41f841926c0f59fb8efd224bc5073a438bec5549beda). The server reads the registry through the indexer and shows the terms and reviewer decisions it finds there.
 3. Follow any transaction link to the Preview explorer and compare it with what the page says.
 4. Read [/why](https://openpalm.vercel.app/why) for the problem and the cited cases.
@@ -155,7 +155,17 @@ Deploy and seed scripts are in `scripts/deploy/` and `scripts/db/`. No proof ser
 
 ## Honest status and limits
 
-<!-- STATUS-FILLED-BY-MAIN -->
+**State on 30 Nov 2026**
+
+- **Tests:** 824 passing in 34 files (`npm test`); `npm run typecheck` is clean; all four contracts compile on Compact 0.36.0.
+- **Registered and approved on chain:** three campaigns (28 Nov), links above.
+- **Pledged and settled on chain:** one 100 tUSD coin was pledged to all three campaigns as three proven offers (2.3 to 5.3 minutes of proving each). The Haa campaign's pledge was settled in transaction [`2edcc170…3b0ffc`](https://preview.midnightexplorer.com/tx/2edcc170a80c65ddca8de8c202e3f6fc7476c234679782a42dd329790c3b0ffc) (block 333279). The other two pledges were then marked consumed by the offer service, because their coin's nullifier was spent. The live site reads the settled 100 tUSD from the registry.
+- **How that run was made:** by `scripts/poc/07-demo-same-coin-settle.ts` with a server-side wallet, using the same offer service and settlement engine as the site's API routes. Running it end to end exposed five faults in our settlement code, all fixed in this repository.
+- **Not yet shown working:** a pledge made in the browser with a 1AM or Lace wallet. The code path exists and is unit tested, but nobody has completed one against Preview. Sign-in with a wallet is likewise untested with a real wallet.
+- **Known limit:** on Ledger 9 the engine settles a campaign's first batch only. A second settlement into a campaign that already holds a vault coin is refused with a clear error until that path is built.
+- **Not run on chain:** `cancel` (refund) and `withdraw` (payout). Both are covered in the contract simulator only.
+- **The offer indexer is not hosted.** It was run by hand for the settlement; the site's health endpoint reports this as "degraded".
+
 
 - **Test network only.** Everything runs on Midnight's Preview network. No real money moves.
 - **tUSD is our own test token.** Private, shared pledges need a shielded token. The stablecoin that is live on Midnight today (bridged USDM) is public, and no shielded stablecoin is live yet, so tUSD stands in. The registry stores the funding token per campaign, and `ShieldGateway` is our route for NIGHT and USDM; it is written and tested but not deployed. Details: [/tokens](https://openpalm.vercel.app/tokens) and `docs/FUNDING_TOKENS.md`.

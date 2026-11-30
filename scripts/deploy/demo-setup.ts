@@ -37,7 +37,7 @@ import { loadOrCreateSecret, readEnvKey, writeEnvKey } from '../../src/lib/midni
 const ROOT = process.cwd();
 const ENV = path.join(ROOT, '.env.local');
 const STATE = path.join(ROOT, 'scripts', 'poc', 'out', 'demo-state.json');
-const SLUGS = ['demo-nepal-trishuli-footbridge', 'demo-bhutan-haa-shelter-water', 'demo-aceh-clean-water'] as const;
+const SLUGS = ['nepal-trishuli-footbridge', 'bhutan-haa-shelter-water', 'aceh-clean-water'] as const;
 
 type Tx = { txId: string; txHash: string; blockHeight: number | null; status: string; at: string; ms: number };
 interface State {

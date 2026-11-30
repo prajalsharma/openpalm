@@ -7,7 +7,7 @@ Tabs to open first, in this order:
 1. https://openpalm.vercel.app/why
 2. https://openpalm.vercel.app/
 3. https://openpalm.vercel.app/explore
-4. https://openpalm.vercel.app/campaign/demo-nepal-trishuli-footbridge
+4. https://openpalm.vercel.app/campaign/nepal-trishuli-footbridge
 5. https://openpalm.vercel.app/verify/campaign/aaf791f21c303cd1245e41f841926c0f59fb8efd224bc5073a438bec5549beda
 6. https://preview.midnightexplorer.com/tx/c0060851b248dd2ebbb0b3a60ef1af1d932f348af00171367716c0ba10437619
 7. https://preview.midnightexplorer.com/contracts/540b93182cc1540100c99310c7be8b2581795912c230442dc1e9487f589fdf74

@@ -110,6 +110,7 @@ export function CampaignRecordSection({ campaign }: { campaign: Campaign }) {
   const rows = [
     { what: 'Campaign registered', who: 'Terms fixed on the registry', tx: rec.registerTx, block: rec.registerBlock },
     ...rec.approvals.map((a) => ({ what: 'Campaign approved', who: a.reviewer, tx: a.tx, block: a.block })),
+    ...(rec.settlements ?? []).map((x) => ({ what: `Settled ${x.amount}`, who: 'Pledges moved to the campaign vault', tx: x.tx, block: x.block })),
   ];
   return (
     <section aria-labelledby="record" className="reveal mt-16">
@@ -137,10 +138,11 @@ export function CampaignRecordSection({ campaign }: { campaign: Campaign }) {
           </li>
         ))}
       </ul>
+      {rec.settlements?.length ? <p className="mt-4 max-w-prose text-sm text-ink-2">{rec.settlements[0]!.note}</p> : null}
       <div className="mt-6 grid gap-x-10 gap-y-5 sm:grid-cols-2">
         <div>
           <h3 className="label">Real</h3>
-          <p className="mt-2 text-base text-ink-2">The registry contract, this campaign&apos;s terms on it, and the reviewer approvals above. Anyone can read them.</p>
+          <p className="mt-2 text-base text-ink-2">The registry contract, this campaign&apos;s terms on it, and every transaction listed above. Anyone can read them.</p>
         </div>
         <div>
           <h3 className="label">Not real</h3>
