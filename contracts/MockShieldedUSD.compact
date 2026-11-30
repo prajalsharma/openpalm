@@ -13,7 +13,7 @@
 // FRESH coin (new random nonce) that the wallet pays for by spending the
 // minted one.
 
-pragma language_version 0.23;
+pragma language_version 0.28;
 import CompactStandardLibrary;
 
 export ledger mintCount: Counter;

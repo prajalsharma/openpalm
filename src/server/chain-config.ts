@@ -30,7 +30,7 @@ function fromHex(h: string): Uint8Array {
 export async function configuredTokenColor(): Promise<string | null> {
   const addr = (process.env.NEXT_PUBLIC_TUSD_ADDRESS ?? '').trim().toLowerCase().replace(/^0x/, '');
   if (!/^[0-9a-f]{64}$/.test(addr)) return null;
-  const { rawTokenType } = await import('@midnight-ntwrk/midnight-js-protocol/ledger');
+  const { rawTokenType } = await import('@midnight-ntwrk/midnight-js-protocol/v9');
   return String(rawTokenType(pad32('openpalm:tusd'), addr)).toLowerCase();
 }
 

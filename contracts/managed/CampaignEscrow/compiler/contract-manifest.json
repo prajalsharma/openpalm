@@ -1,0 +1,239 @@
+{
+  "manifest-version": "1",
+  "compiler-version": "0.36.0",
+  "compiler-commit": "b5d9e4dfc532fe47011c4f6296e254f4853eb469",
+  "language-version": "0.28.0",
+  "runtime-version": "0.21.0",
+  "compiler": {
+    "type": "directory",
+    "contract-info.json": {
+      "type": "file",
+      "size": 15918,
+      "hash": "885bf40c873fd3962bd8a46b77dc46a7fd81d7504a853703c8e3bd85e206531b"
+    }
+  },
+  "contract": {
+    "type": "directory",
+    "index.d.ts": {
+      "type": "file",
+      "size": 12083,
+      "hash": "2a04a4a261f585032367176334ccd2395e50179393f8626fdd5245b2c027da5c"
+    },
+    "index.js": {
+      "type": "file",
+      "size": 539836,
+      "hash": "07481f8002cc72dd7647e36cd33266b3aa847fa8ca4ce8ec9e5e5e8a6533edb4"
+    },
+    "index.js.map": {
+      "type": "file",
+      "size": 14882,
+      "hash": "809436d4b709bc2cffcacbee13a8b2e2e76720c76382cf85be3bb7b5896ed2c2"
+    }
+  },
+  "zkir": {
+    "type": "directory",
+    "approveMilestone.bzkir": {
+      "type": "file",
+      "size": 3107,
+      "hash": "170624311160db8295e001894b58d8833d0ca8f62c028ddb936fdec278f5e76e"
+    },
+    "approveMilestone.zkir": {
+      "type": "file",
+      "size": 10660,
+      "hash": "ac754d83343a68c2bafa4732e2a71c48583836ef4b83df59e35d1eb5a203b221"
+    },
+    "cancelCampaign.bzkir": {
+      "type": "file",
+      "size": 1138,
+      "hash": "0d65bc1dbd1e6b11e260471b5f15193848671f734fbf1686fb573af4ead8b6ad"
+    },
+    "cancelCampaign.zkir": {
+      "type": "file",
+      "size": 4123,
+      "hash": "d34781f573fe1ecb0e75fe7da0f51e847871643567a43a87b3b67af537a3b526"
+    },
+    "claimMilestoneCoin.bzkir": {
+      "type": "file",
+      "size": 3839,
+      "hash": "f2e4952b51f5769b34dd83c766fb8696f25efec6044820ee3320f0f920810b51"
+    },
+    "claimMilestoneCoin.zkir": {
+      "type": "file",
+      "size": 12865,
+      "hash": "0840f231058d7d9162d4b70f7eb88890f49ab29fafac2e2591a48fe9febe0591"
+    },
+    "completeCampaign.bzkir": {
+      "type": "file",
+      "size": 830,
+      "hash": "fce6cdf45dad48b1db8e3d041b696324fed17449c9f2959547618bac6808c86e"
+    },
+    "completeCampaign.zkir": {
+      "type": "file",
+      "size": 2719,
+      "hash": "5c85c5b3f760b1d493b21a486f3be819e21c99bb3539d05c40912c6d9a8900d1"
+    },
+    "expireCampaign.bzkir": {
+      "type": "file",
+      "size": 759,
+      "hash": "87b821b61643f8c6f11c009462168c967f045ee58b38b539712aa865662db2c5"
+    },
+    "expireCampaign.zkir": {
+      "type": "file",
+      "size": 2551,
+      "hash": "36a4b3cc082785042c23f8dd43eade480d2e9b5faa1468deacb42e0a2d87a16e"
+    },
+    "finalizeFunding.bzkir": {
+      "type": "file",
+      "size": 1007,
+      "hash": "c7bc6fad7d324cb5247cee6a267b0a758252c0957e80d4eaaed4ca9c207f932d"
+    },
+    "finalizeFunding.zkir": {
+      "type": "file",
+      "size": 3308,
+      "hash": "7b100cca1bacd24059506bf0f45d8e9dcbc5f5c1858ada5d6af8f721eb77de9b"
+    },
+    "refundContribution.bzkir": {
+      "type": "file",
+      "size": 3646,
+      "hash": "0a41fec82d346d6224039a6c5981644db4eafc2e6fc0b4a6f3f1eb69f485d76a"
+    },
+    "refundContribution.zkir": {
+      "type": "file",
+      "size": 12186,
+      "hash": "050a202ac6a68d5705d0e67bd48fefc464d1760f59841f1aeb2e540c57b0dfb7"
+    },
+    "rejectMilestone.bzkir": {
+      "type": "file",
+      "size": 3107,
+      "hash": "442db24c46f3276ecb801167ea6a26d5c606fb5440859dcd22008799e108c850"
+    },
+    "rejectMilestone.zkir": {
+      "type": "file",
+      "size": 10660,
+      "hash": "f1f58105fedee5d166d4937b6626128b92df74a9a3871ff9cf714889f644dd68"
+    },
+    "submitContribution.bzkir": {
+      "type": "file",
+      "size": 4557,
+      "hash": "d3c83867877c89ed9e507389ad243210470d7d29749d4399b44893113575afeb"
+    },
+    "submitContribution.zkir": {
+      "type": "file",
+      "size": 14530,
+      "hash": "e47501ab690d2f2509b6fd113510f8bb46a93802098314f34cfbbef628f0d65f"
+    },
+    "submitMilestoneEvidence.bzkir": {
+      "type": "file",
+      "size": 2930,
+      "hash": "26a71700aa13fb0a713acaac054649ef745da1dc933d86a9f625381e2b36c82b"
+    },
+    "submitMilestoneEvidence.zkir": {
+      "type": "file",
+      "size": 9344,
+      "hash": "a9cc284a99d3f09a197d528910b7257012ddafa0daa3a9d0788fd50c9b1ed46f"
+    }
+  },
+  "keys": {
+    "type": "directory",
+    "approveMilestone.prover": {
+      "type": "file",
+      "size": 22551859,
+      "hash": "c7e337500acca7d878f693c5aa5b1518a145ad1daa82ca96a54e79c3c0216b27"
+    },
+    "approveMilestone.verifier": {
+      "type": "file",
+      "size": 2121,
+      "hash": "1b39db6ec5458b4ef176e1d96cc664225240852f5af5d0aa112eeea77846414f"
+    },
+    "cancelCampaign.prover": {
+      "type": "file",
+      "size": 11277698,
+      "hash": "39eaa52e3203aa5cf0a54ee67d3e52b2044e1c15e8d0b6419f185c1796f902ba"
+    },
+    "cancelCampaign.verifier": {
+      "type": "file",
+      "size": 2121,
+      "hash": "ea13419473bda309cf9c6c1e21b1e6f081101ce2f3a0806116816a86834fa96c"
+    },
+    "claimMilestoneCoin.prover": {
+      "type": "file",
+      "size": 22552591,
+      "hash": "1f9861838d79a2959c58f820e6cf16489c9ca0c44870061c793ff46954ee8247"
+    },
+    "claimMilestoneCoin.verifier": {
+      "type": "file",
+      "size": 2121,
+      "hash": "59b2f6e96da63b36b360341d0fc4a37c5687dbbc84a2188dd50ac85725ea51c9"
+    },
+    "completeCampaign.prover": {
+      "type": "file",
+      "size": 114190,
+      "hash": "c9975206a75ca01ec83ffb4151e53baacb311eb6324d6d89930664e5a62b2acf"
+    },
+    "completeCampaign.verifier": {
+      "type": "file",
+      "size": 1353,
+      "hash": "d3ed37e0b6a3948f36b87d77af8a59c688e7ea893c86052480a2386c33af5673"
+    },
+    "expireCampaign.prover": {
+      "type": "file",
+      "size": 114119,
+      "hash": "b2fd829bead179643d7af5946845382774e7ec82ee659d0fc99dd496ea50ecea"
+    },
+    "expireCampaign.verifier": {
+      "type": "file",
+      "size": 1353,
+      "hash": "68ba11b313b59ca9ae709f6fe7176109250262d4aba9aaeae2a7ec8be268f4f5"
+    },
+    "finalizeFunding.prover": {
+      "type": "file",
+      "size": 446143,
+      "hash": "48d52265164b1464e10ac4cccc060c0485fe036b26767851c47dc4f7de678f12"
+    },
+    "finalizeFunding.verifier": {
+      "type": "file",
+      "size": 1353,
+      "hash": "18e1e1a727c112c8e7541dbda1aa73c97e3d85bfcb6ea8f2f28e25b262459f55"
+    },
+    "refundContribution.prover": {
+      "type": "file",
+      "size": 22552398,
+      "hash": "bb41b46282f16f533266c03d7bbf205077584cc765d6b9526db64eba01c82f73"
+    },
+    "refundContribution.verifier": {
+      "type": "file",
+      "size": 2121,
+      "hash": "250fca35b96179607838e0cbfb34c3dc22c177d6bc131a1a620401db87a4be85"
+    },
+    "rejectMilestone.prover": {
+      "type": "file",
+      "size": 22551859,
+      "hash": "30ff4a5d41e6c69f3dc942168ccbf5364cda03c6b9824164f21555e3113a976b"
+    },
+    "rejectMilestone.verifier": {
+      "type": "file",
+      "size": 2121,
+      "hash": "aa3413b2c29a76a42815f89d40dd460f4640043a64df330272ae53d45569c41f"
+    },
+    "submitContribution.prover": {
+      "type": "file",
+      "size": 22553309,
+      "hash": "788277fa5eacfa4075633cf3659a051d136a34d8898daa659b1b3826d252fe49"
+    },
+    "submitContribution.verifier": {
+      "type": "file",
+      "size": 2121,
+      "hash": "f56a0eb0ecad9b3889e7363c96b811b676a25892c65226cde63c8e46f13167e8"
+    },
+    "submitMilestoneEvidence.prover": {
+      "type": "file",
+      "size": 11279490,
+      "hash": "2b4cdad9acf2eb06ca7ab295dd6abd65e5192f15b3f4c53337983e90ec3b8920"
+    },
+    "submitMilestoneEvidence.verifier": {
+      "type": "file",
+      "size": 2121,
+      "hash": "d0989aadefd5006bd97b2866b86052c397e51eaf8182b3445365329315df92bd"
+    }
+  }
+}

@@ -28,8 +28,8 @@ const U = 1_000_000n; // 1 tUSD; contract minimum contribution
 const sk = { org: b32(), admin: b32(), r: [b32(), b32(), b32()], ben: [b32(), b32(), b32()] };
 const key = (r: string, s: Uint8Array) => pureCircuits.roleKey(role(`openpalm:${r}`), ID, s);
 
-const deploy = (alloc: [bigint, bigint, bigint] = [100n * U, 100n * U, 100n * U]) => {
-  const sim = Sim.deploy({
+const deploy = async (alloc: [bigint, bigint, bigint] = [100n * U, 100n * U, 100n * U]) => {
+  const sim = await Sim.deploy({
     contract: new Contract(witnesses),
     ledger,
     privateState: createPrivateState(),
@@ -50,62 +50,62 @@ const deploy = (alloc: [bigint, bigint, bigint] = [100n * U, 100n * U, 100n * U]
   return sim.at(NOW);
 };
 
-const contribute = (sim: ReturnType<typeof deploy>, milestone: number, value: bigint) => {
+const contribute = async (sim: Awaited<ReturnType<typeof deploy>>, milestone: number, value: bigint) => {
   const coin = { nonce: b32(), color: COLOR, value };
   const secret = b32();
   sim.privateState = createPrivateState();
-  sim.as(toHex(b32())).call('submitContribution', coin, BigInt(milestone), pureCircuits.refundKey(coin.nonce, secret));
+  await sim.as(toHex(b32())).call('submitContribution', coin, BigInt(milestone), pureCircuits.refundKey(coin.nonce, secret));
   return { coin, secret };
 };
 
 describe('CampaignEscrow smoke (simulator)', () => {
-  it('funds, reviews 2-of-3, and pays the beneficiary', () => {
-    const sim = deploy();
-    const c = [contribute(sim, 0, 100n * U), contribute(sim, 1, 100n * U), contribute(sim, 2, 100n * U)];
+  it('funds, reviews 2-of-3, and pays the beneficiary', async () => {
+    const sim = await deploy();
+    const c = [await contribute(sim, 0, 100n * U), await contribute(sim, 1, 100n * U), await contribute(sim, 2, 100n * U)];
     expect(sim.ledger().totalRaised).toBe(300n * U);
 
-    sim.call('finalizeFunding');
+    await sim.call('finalizeFunding');
     expect(sim.ledger().status).toBe(CampaignStatus.FUNDED);
 
     sim.privateState = createPrivateState({ organizerSecretKey: sk.org });
-    sim.call('submitMilestoneEvidence', 0n, b32());
+    await sim.call('submitMilestoneEvidence', 0n, b32());
 
     sim.privateState = createPrivateState({ reviewerSecretKey: sk.r[0] });
-    sim.call('approveMilestone', 0n);
+    await sim.call('approveMilestone', 0n);
     expect(sim.ledger().milestoneStatus.lookup(0n)).toBe(MilestoneStatus.EVIDENCE_SUBMITTED);
-    expectRejects(() => sim.call('approveMilestone', 0n), 'already voted');
+    await expectRejects(() => sim.call('approveMilestone', 0n), 'already voted');
 
     sim.privateState = createPrivateState({ beneficiarySecretKey: sk.ben[0] });
-    expectRejects(() => sim.call('claimMilestoneCoin', c[0]!.coin.nonce), 'not been approved');
+    await expectRejects(() => sim.call('claimMilestoneCoin', c[0]!.coin.nonce), 'not been approved');
 
     sim.privateState = createPrivateState({ reviewerSecretKey: sk.r[2] });
-    sim.call('approveMilestone', 0n);
+    await sim.call('approveMilestone', 0n);
     expect(sim.ledger().milestoneStatus.lookup(0n)).toBe(MilestoneStatus.APPROVED);
 
     sim.privateState = createPrivateState({ beneficiarySecretKey: sk.ben[1] });
-    expectRejects(() => sim.call('claimMilestoneCoin', c[0]!.coin.nonce), 'beneficiary');
+    await expectRejects(() => sim.call('claimMilestoneCoin', c[0]!.coin.nonce), 'beneficiary');
 
     sim.privateState = createPrivateState({ beneficiarySecretKey: sk.ben[0] });
-    const l = sim.call('claimMilestoneCoin', c[0]!.coin.nonce).ledger;
+    const l = (await sim.call('claimMilestoneCoin', c[0]!.coin.nonce)).ledger;
     expect(l.pot.member(c[0]!.coin.nonce)).toBe(false);
     expect(l.releasedTotal).toBe(100n * U);
     expect(l.milestoneStatus.lookup(0n)).toBe(MilestoneStatus.RELEASED);
   });
 
-  it('refunds a failed campaign once, only with the right secret, only after the deadline', () => {
-    const sim = deploy();
-    const a = contribute(sim, 0, 40n * U);
-    expectRejects(() => sim.call('finalizeFunding'), 'still open');
+  it('refunds a failed campaign once, only with the right secret, only after the deadline', async () => {
+    const sim = await deploy();
+    const a = await contribute(sim, 0, 40n * U);
+    await expectRejects(() => sim.call('finalizeFunding'), 'still open');
     sim.at(DEADLINE + 1);
-    expectRejects(() => contribute(sim, 0, 1n * U), 'deadline');
-    sim.call('finalizeFunding');
+    await expectRejects(() => contribute(sim, 0, 1n * U), 'deadline');
+    await sim.call('finalizeFunding');
     expect(sim.ledger().status).toBe(CampaignStatus.FAILED_REFUNDABLE);
 
     sim.privateState = createPrivateState({ refundSecrets: { [toHex(a.coin.nonce)]: b32() } });
-    expectRejects(() => sim.call('refundContribution', a.coin.nonce), 'does not match');
+    await expectRejects(() => sim.call('refundContribution', a.coin.nonce), 'does not match');
 
     sim.privateState = createPrivateState({ refundSecrets: { [toHex(a.coin.nonce)]: a.secret } });
-    expect(sim.call('refundContribution', a.coin.nonce).ledger.refundedTotal).toBe(40n * U);
-    expectRejects(() => sim.call('refundContribution', a.coin.nonce), 'No such contribution');
+    expect((await sim.call('refundContribution', a.coin.nonce)).ledger.refundedTotal).toBe(40n * U);
+    await expectRejects(() => sim.call('refundContribution', a.coin.nonce), 'No such contribution');
   });
 });

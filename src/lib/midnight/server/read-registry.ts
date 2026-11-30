@@ -24,6 +24,7 @@ import {
   type RegistryCampaignChainState,
   type RegistryCampaignTerms,
 } from './registry-state';
+import { runtimeState } from '../handles';
 
 export { allocationColorFor, feeFor } from './registry-contract';
 export type { RegistryCampaignChainState, RegistryCampaignTerms } from './registry-state';
@@ -73,7 +74,7 @@ async function snapshot(registryAddress: string, opts: ReadRegistryOptions): Pro
     if (!state) return fail('NOT_FOUND', 'No contract exists at that address on this network.');
     let ledger: RegistryLedger;
     try {
-      ledger = registryLedger(state.data);
+      ledger = registryLedger(runtimeState(state).data);
     } catch (e) {
       return fail('NOT_FOUND', 'The contract at that address is not an OpenPalm registry.', String(e));
     }

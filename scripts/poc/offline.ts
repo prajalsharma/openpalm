@@ -2,7 +2,7 @@
 // Zswap state only. Its proof is real (WASM prover) but the Merkle root it cites
 // is a local tree root, not a chain root, so such an offer can never land on
 // chain. Every result produced from one is labelled coinSource:"synthetic".
-import { ZswapLocalState, ZswapSecretKeys, createShieldedCoinInfo, sampleRawTokenType, type QualifiedShieldedCoinInfo } from '@midnight-ntwrk/ledger-v8';
+import { ZswapLocalState, ZswapSecretKeys, createShieldedCoinInfo, sampleRawTokenType, type QualifiedShieldedCoinInfo } from '@midnightntwrk/ledger-v9';
 import { createHash } from 'node:crypto';
 
 export function syntheticWallet(values: bigint[], label = 'openpalm-poc') {

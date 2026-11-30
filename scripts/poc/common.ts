@@ -4,7 +4,7 @@
 // appends it to scripts/poc/out/results.jsonl, and exits non-zero on failure.
 import { appendFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { rawTokenType } from '@midnight-ntwrk/ledger-v8';
+import { rawTokenType } from '@midnightntwrk/ledger-v9';
 import { getMidnightConfig, type NetworkConfig } from '../../src/lib/midnight/config';
 import { TUSD_DOMAIN, pad32 } from '../../src/lib/midnight/encoding';
 import { readEnvKey } from '../../src/lib/midnight/wallet/node';

@@ -3,7 +3,7 @@
 // ZKConfigProvider (FetchZkConfigProvider in the browser, serving
 // public/zk/<Contract>/ which scripts/copy-zk.mjs fills; NodeZkConfigProvider
 // in node scripts).
-import { CompiledContract } from '@midnight-ntwrk/midnight-js-protocol/compact-js';
+import { CompiledContract } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-js';
 import {
   Contract as EscrowContract,
   ledger as escrowLedger,

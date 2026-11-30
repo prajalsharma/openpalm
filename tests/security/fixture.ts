@@ -105,7 +105,7 @@ export interface DeployOpts {
   reviewDeadline?: number;
 }
 
-export function deploy(alloc: [bigint, bigint, bigint] = [t(100), t(100), t(100)], opts: DeployOpts = {}): World {
+export async function deploy(alloc: [bigint, bigint, bigint] = [t(100), t(100), t(100)], opts: DeployOpts = {}): Promise<World> {
   const id = b32();
   const color = b32();
   const meta = b32();
@@ -115,7 +115,7 @@ export function deploy(alloc: [bigint, bigint, bigint] = [t(100), t(100), t(100)
   if (opts.zeroSecretRole === 'reviewer') sk.r[1] = ZERO32;
   if (opts.zeroSecretRole === 'beneficiary') sk.ben[2] = ZERO32;
   const key = (r: string, s: Uint8Array) => pureCircuits.roleKey(role(`openpalm:${r}`), id, s);
-  const sim = Sim.deploy({
+  const sim = await Sim.deploy({
     contract: new Contract(witnesses),
     ledger,
     privateState: createPrivateState(),
@@ -137,20 +137,20 @@ export function deploy(alloc: [bigint, bigint, bigint] = [t(100), t(100), t(100)
   return { sim, id, color, sk, meta, alloc };
 }
 
-export function contribute(w: World, milestone: number, value: bigint, over: Partial<Coin> = {}): Contribution {
+export async function contribute(w: World, milestone: number, value: bigint, over: Partial<Coin> = {}): Promise<Contribution> {
   const coin: Coin = { nonce: b32(), color: w.color, value, ...over };
   const secret = b32();
   const walletKey = toHex(b32());
   w.sim.privateState = createPrivateState();
-  w.sim.as(walletKey).call('submitContribution', coin, BigInt(milestone), pureCircuits.refundKey(coin.nonce, secret));
+  await w.sim.as(walletKey).call('submitContribution', coin, BigInt(milestone), pureCircuits.refundKey(coin.nonce, secret));
   return { coin, secret, milestone, walletKey };
 }
 
 /** Fund all three milestones exactly and finalize → FUNDED. */
-export function funded(alloc: [bigint, bigint, bigint] = [t(100), t(100), t(100)]): World & { c: Contribution[] } {
-  const w = deploy(alloc);
-  const c = [contribute(w, 0, alloc[0]), contribute(w, 1, alloc[1]), contribute(w, 2, alloc[2])];
-  w.sim.call('finalizeFunding');
+export async function funded(alloc: [bigint, bigint, bigint] = [t(100), t(100), t(100)]): Promise<World & { c: Contribution[] }> {
+  const w = await deploy(alloc);
+  const c = [await contribute(w, 0, alloc[0]), await contribute(w, 1, alloc[1]), await contribute(w, 2, alloc[2])];
+  await w.sim.call('finalizeFunding');
   expect(w.sim.ledger().status).toBe(CampaignStatus.FUNDED);
   return { ...w, c };
 }
@@ -180,15 +180,15 @@ export const asRefunder = (w: World, secrets: Record<string, Uint8Array>, wallet
   return w.sim;
 };
 
-export const evidence = (w: World, m: number, hash = b32()) => {
-  asOrganizer(w).call('submitMilestoneEvidence', BigInt(m), hash);
+export const evidence = async (w: World, m: number, hash = b32()) => {
+  await asOrganizer(w).call('submitMilestoneEvidence', BigInt(m), hash);
   return hash;
 };
-export const approveBy = (w: World, m: number, slots: number[]) => {
-  for (const s of slots) asReviewer(w, s).call('approveMilestone', BigInt(m));
+export const approveBy = async (w: World, m: number, slots: number[]) => {
+  for (const s of slots) await asReviewer(w, s).call('approveMilestone', BigInt(m));
 };
-export const rejectBy = (w: World, m: number, slots: number[]) => {
-  for (const s of slots) asReviewer(w, s).call('rejectMilestone', BigInt(m));
+export const rejectBy = async (w: World, m: number, slots: number[]) => {
+  for (const s of slots) await asReviewer(w, s).call('rejectMilestone', BigInt(m));
 };
 
 /**
@@ -220,10 +220,10 @@ const privSnapshot = (p: CampaignPrivateState) => snapshot({ ...p, refundSecrets
  * Asserts `fn` fails with exactly `message` (the full assert text, matched as
  * `failed assert: <message>`) and that neither public nor private state moved.
  */
-export function rejectsUnchanged(sim: EscrowSim, fn: () => unknown, message: string): void {
+export async function rejectsUnchanged(sim: EscrowSim, fn: () => unknown, message: string): Promise<void> {
   const before = snapshot(sim.ledger());
   const privBefore = privSnapshot(sim.privateState);
-  const err = expectRejects(fn);
+  const err = await expectRejects(fn);
   expect(err.message).toBe(`failed assert: ${message}`);
   expect(snapshot(sim.ledger())).toBe(before);
   expect(privSnapshot(sim.privateState)).toBe(privBefore);

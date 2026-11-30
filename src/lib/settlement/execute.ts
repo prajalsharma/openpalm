@@ -143,18 +143,18 @@ export async function executeBatch(batch: SettlementBatch, deps: ExecuteDeps): P
       }
     }
 
-    const [{ createUnprovenCallTx }, ledger, codec] = await Promise.all([
+    const [{ createUnprovenCallTx }, ledger, codec, handles] = await Promise.all([
       import('@midnight-ntwrk/midnight-js-contracts'),
-      import('@midnight-ntwrk/midnight-js-protocol/ledger'),
+      import('@midnight-ntwrk/midnight-js-protocol/v9'),
       import('@/lib/midnight/offers/codec'),
+      import('@/lib/midnight/handles'),
     ]);
-    const { ContractCallPrototype, ContractState: LedgerContractState, Intent, Transaction, communicationCommitmentRandomness } = ledger;
+    const { ContractCallPrototype, Intent, Transaction, communicationCommitmentRandomness } = ledger;
 
     const p = deps.providers;
     const addr = lc(deps.registryAddress);
     if (deps.privateState !== undefined) {
-      p.privateStateProvider.setContractAddress(addr);
-      await p.privateStateProvider.set(deps.privateStateId, deps.privateState);
+      await p.privateStateProvider.forContract(addr).set(deps.privateStateId, deps.privateState);
     }
 
     set({ status: 'PROVING' });
@@ -172,7 +172,7 @@ export async function executeBatch(batch: SettlementBatch, deps: ExecuteDeps): P
 
     const onChain = await p.publicDataProvider.queryContractState(addr);
     if (!onChain) throw new SettlementAbort('Registry contract not found on chain.');
-    const op = LedgerContractState.deserialize(onChain.serialize()).operation('settle');
+    const op = handles.ledgerContractState(onChain).operation('settle');
     if (!op) throw new SettlementAbort('settle operation not found on the registry contract.');
 
     const proto = new ContractCallPrototype(
@@ -189,9 +189,11 @@ export async function executeBatch(batch: SettlementBatch, deps: ExecuteDeps): P
     );
     const ttl = new Date(now().getTime() + (deps.ttlMs ?? 30 * 60_000));
     const intent = Intent.new(ttl).addCall(proto);
-    const unproven = Transaction.fromParts(deps.network, call.private.unprovenTx.guaranteedOffer, undefined, intent);
+    // midnight-js 5 hands back an era-tagged handle; take its Ledger 9 guaranteed offer.
+    const built = handles.unprovenFromHandle(call.private.unprovenTx);
+    const unproven = Transaction.fromParts(deps.network, built.guaranteedOffer, undefined, intent);
 
-    let merged = await p.proofProvider.proveTx(unproven);
+    let merged = handles.unboundFromHandle(await p.proofProvider.proveTx(handles.unprovenHandle(unproven)));
     for (let i = 0; i < raws.length; i++) {
       const { tx, header } = codec.deserializeOffer(raws[i]!);
       if (header.stage !== 'proven-unbound') {
@@ -208,7 +210,7 @@ export async function executeBatch(batch: SettlementBatch, deps: ExecuteDeps): P
     const ceiling = deps.maxTxBytes ?? DEFAULT_MAX_TX_BYTES;
     if (size > ceiling) throw new SettlementAbort(`Merged transaction is ${size} bytes, over the ${ceiling}-byte ceiling; plan smaller batches.`);
 
-    const finalized = await deps.wallet.balanceTx(merged, ttl);
+    const finalized = await deps.wallet.balanceTx(handles.unboundHandle(merged), ttl);
     const txId = await deps.wallet.submitTx(finalized);
     set({ status: 'SUBMITTED' });
 

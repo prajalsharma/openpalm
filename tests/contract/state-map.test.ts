@@ -16,13 +16,13 @@ const DEADLINE = NOW + 3600;
 const REVIEW_DEADLINE = DEADLINE + 86400;
 const U = 1_000_000n;
 
-function scenario() {
+async function scenario() {
   const id = b32();
   const color = b32();
   const meta = b32();
   const sk = { org: b32(), admin: b32(), r: [b32(), b32(), b32()], ben: [b32(), b32(), b32()] };
   const k = (role: string, s: Uint8Array) => pureCircuits.roleKey(pad32(`openpalm:${role}`), id, s);
-  const sim = Sim.deploy({
+  const sim = (await Sim.deploy({
     contract: new Contract(witnesses),
     ledger,
     privateState: createPrivateState(),
@@ -39,35 +39,36 @@ function scenario() {
       sk.r.map((s) => k('reviewer', s)),
       sk.ben.map((s) => k('beneficiary', s)),
     ],
-  }).at(NOW);
-  const coins = [
+  })).at(NOW);
+  const coins: { coin: { nonce: Uint8Array; color: typeof color; value: bigint }; m: number }[] = [];
+  for (const { m, v } of [
     { m: 0, v: 4n * U },
     { m: 0, v: 6n * U },
     { m: 1, v: 20n * U },
     { m: 2, v: 30n * U },
-  ].map(({ m, v }) => {
+  ]) {
     const coin = { nonce: b32(), color, value: v };
-    sim.call('submitContribution', coin, BigInt(m), pureCircuits.refundKey(coin.nonce, b32()));
-    return { coin, m };
-  });
-  sim.call('finalizeFunding');
+    await sim.call('submitContribution', coin, BigInt(m), pureCircuits.refundKey(coin.nonce, b32()));
+    coins.push({ coin, m });
+  }
+  await sim.call('finalizeFunding');
   const evidence = b32();
   sim.privateState = createPrivateState({ organizerSecretKey: sk.org });
-  sim.call('submitMilestoneEvidence', 0n, evidence);
+  await sim.call('submitMilestoneEvidence', 0n, evidence);
   sim.privateState = createPrivateState({ reviewerSecretKey: sk.r[2]! });
-  sim.call('rejectMilestone', 0n);
+  await sim.call('rejectMilestone', 0n);
   sim.privateState = createPrivateState({ reviewerSecretKey: sk.r[0]! });
-  sim.call('approveMilestone', 0n);
+  await sim.call('approveMilestone', 0n);
   sim.privateState = createPrivateState({ reviewerSecretKey: sk.r[1]! });
-  sim.call('approveMilestone', 0n);
+  await sim.call('approveMilestone', 0n);
   sim.privateState = createPrivateState({ beneficiarySecretKey: sk.ben[0]! });
-  sim.call('claimMilestoneCoin', coins[0]!.coin.nonce);
+  await sim.call('claimMilestoneCoin', coins[0]!.coin.nonce);
   return { sim, id, color, meta, sk, k, coins, evidence };
 }
 
 describe('mapLedgerToState', () => {
-  it('maps every field of a live simulator ledger to the frozen type', () => {
-    const { sim, id, color, meta, sk, k, coins, evidence } = scenario();
+  it('maps every field of a live simulator ledger to the frozen type', async () => {
+    const { sim, id, color, meta, sk, k, coins, evidence } = await scenario();
     const s = mapLedgerToState(sim.ledger(), { address: '0xABCDEF', network: 'undeployed', observedAtBlock: 42 });
 
     expect(s.address).toBe('abcdef');
@@ -121,8 +122,8 @@ describe('mapLedgerToState', () => {
     }
   });
 
-  it('JSON transport round-trips (bigints as strings)', () => {
-    const { sim } = scenario();
+  it('JSON transport round-trips (bigints as strings)', async () => {
+    const { sim } = await scenario();
     const s = mapLedgerToState(sim.ledger(), { address: 'aa', network: 'preprod', observedAtBlock: null });
     const wire = JSON.parse(JSON.stringify(stateToJson(s))) as { fundingTarget: unknown; pot: { value: unknown }[] };
     expect(wire.fundingTarget).toBe('60000000');

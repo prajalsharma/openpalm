@@ -4,7 +4,7 @@
 // this command only and never printed. Keep it (it is needed to register
 // campaigns and withdraw fees). The salt is public (default: random).
 import { deployContract } from '@midnight-ntwrk/midnight-js-contracts';
-import type { FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
+import type { FinalizedTxRecord as FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
 import { fromHex, isHex, randomBytes32, toHex } from '../../src/lib/midnight/encoding';
 import { openNodeSession } from '../../src/lib/midnight/node/session';
 import {

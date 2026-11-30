@@ -12,21 +12,21 @@ import { dappConnectorProofProvider } from '@midnight-ntwrk/midnight-js-dapp-con
 import { FetchZkConfigProvider } from '@midnight-ntwrk/midnight-js-fetch-zk-config-provider';
 import { httpClientProofProvider } from '@midnight-ntwrk/midnight-js-http-client-proof-provider';
 import { indexerPublicDataProvider } from '@midnight-ntwrk/midnight-js-indexer-public-data-provider';
-import { CostModel, Transaction, type FinalizedTransaction } from '@midnight-ntwrk/midnight-js-protocol/ledger';
-import type {
-  MidnightProvider,
-  MidnightProviders,
-  PrivateStateProvider,
-  ProofProvider,
-  PublicDataProvider,
-  WalletProvider,
+import { CostModel, Transaction, type FinalizedTransaction } from '@midnight-ntwrk/midnight-js-protocol/v9';
+import {
+  createLedger9MidnightProvider,
+  createLedger9WalletProvider,
+  type MidnightProviders,
+  type PrivateStateProvider,
+  type ProofProvider,
+  type PublicDataProvider,
 } from '@midnight-ntwrk/midnight-js-types';
 import { parseCoinPublicKeyToHex, parseEncPublicKeyToHex } from '@midnight-ntwrk/midnight-js-utils';
 import type { OnStage } from '@/lib/chain/types';
 import { fromHex, toHex } from '../encoding';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type AnyProviders = MidnightProviders<any, string, any>;
+export type AnyProviders = MidnightProviders<any>;
 
 export function browserPublicDataProvider(indexer: string, indexerWS: string): PublicDataProvider {
   // The browser build of isomorphic-ws has only a default export, so pass the
@@ -61,16 +61,18 @@ export async function createBrowserProviders(
   publicDataProvider: PublicDataProvider,
   privateStateProvider: PrivateStateProvider<string, unknown>,
   proofServerUrl?: string,
+  networkId?: string,
 ): Promise<AnyProviders> {
-  const zkConfigProvider = new FetchZkConfigProvider<string>(
-    new URL(zkPath, window.location.origin).toString(),
-    fetch.bind(window),
-  );
+  const zkConfigProvider = new FetchZkConfigProvider<string>(new URL(zkPath, window.location.origin).toString(), {
+    fetchFunc: fetch.bind(window),
+  });
   const proofProvider: ProofProvider = proofServerUrl
     ? httpClientProofProvider(proofServerUrl, zkConfigProvider)
     : await dappConnectorProofProvider(api, zkConfigProvider, CostModel.initialCostModel());
 
-  const walletProvider: WalletProvider = {
+  // midnight-js 5 providers are era-tagged; these lift Ledger 9-only
+  // implementations into them (pattern: midnight-examples shielded-chips UI).
+  const walletProvider = createLedger9WalletProvider({
     getCoinPublicKey: () => keys.coinPublicKey,
     getEncryptionPublicKey: () => keys.encryptionPublicKey,
     // The wallet adds fee (DUST) and token inputs, change, signs and binds.
@@ -78,16 +80,15 @@ export async function createBrowserProviders(
       const { tx: balanced } = await api.balanceUnsealedTransaction(toHex(tx.serialize()));
       return Transaction.deserialize('signature', 'proof', 'binding', fromHex(balanced)) satisfies FinalizedTransaction;
     },
-  };
+  });
 
-  const midnightProvider: MidnightProvider = {
-    submitTx: async (tx) => {
-      await api.submitTransaction(toHex(tx.serialize()));
-      const [txId] = tx.identifiers();
-      if (!txId) throw new Error('Submitted transaction has no identifier');
-      return txId;
-    },
-  };
+  const midnightProvider = createLedger9MidnightProvider(async (handle) => {
+    const bytes = handle.serialize();
+    await api.submitTransaction(toHex(bytes));
+    const [txId] = Transaction.deserialize('signature', 'proof', 'binding', bytes).identifiers();
+    if (!txId) throw new Error('Submitted transaction has no identifier');
+    return txId;
+  });
 
   return {
     privateStateProvider,
@@ -96,21 +97,24 @@ export async function createBrowserProviders(
     proofProvider,
     walletProvider,
     midnightProvider,
+    config: { networkId: networkId ?? 'preview', ttlSeconds: 3600 },
   } as AnyProviders;
 }
 
-/** Same providers, reporting progress through onStage. */
+/** Same providers, reporting progress through onStage (keeps each provider's supportedEras). */
 export function withStages(p: AnyProviders, onStage?: OnStage): AnyProviders {
   if (!onStage) return p;
   return {
     ...p,
     proofProvider: {
+      supportedEras: p.proofProvider.supportedEras,
       proveTx: async (tx, cfg) => {
         onStage('proving');
         return p.proofProvider.proveTx(tx, cfg);
       },
     },
     walletProvider: {
+      supportedEras: p.walletProvider.supportedEras,
       getCoinPublicKey: () => p.walletProvider.getCoinPublicKey(),
       getEncryptionPublicKey: () => p.walletProvider.getEncryptionPublicKey(),
       balanceTx: async (tx, ttl) => {
@@ -119,6 +123,7 @@ export function withStages(p: AnyProviders, onStage?: OnStage): AnyProviders {
       },
     },
     midnightProvider: {
+      supportedEras: p.midnightProvider.supportedEras,
       submitTx: async (tx) => {
         onStage('submitting');
         const id = await p.midnightProvider.submitTx(tx);
@@ -126,5 +131,5 @@ export function withStages(p: AnyProviders, onStage?: OnStage): AnyProviders {
         return id;
       },
     },
-  };
+  } as AnyProviders;
 }

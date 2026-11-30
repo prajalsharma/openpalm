@@ -9,9 +9,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deployContract, submitCallTx } from '@midnight-ntwrk/midnight-js-contracts';
-import { encodeCoinPublicKey, encodeShieldedCoinInfo } from '@midnight-ntwrk/midnight-js-protocol/compact-runtime';
-import { createShieldedCoinInfo, rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/ledger';
-import type { FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
+import { encodeCoinPublicKey, encodeShieldedCoinInfo } from '@midnight-ntwrk/midnight-js-protocol/v9/compact-runtime';
+import { createShieldedCoinInfo, rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/v9';
+import type { FinalizedTxRecord as FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
 import { findInPublicState } from '../helpers/sim.js';
 import {
   CampaignStatus,
@@ -30,6 +30,7 @@ import { mapLedgerToState } from '@/lib/midnight/state';
 import { NodeCompiledEscrow, NodeCompiledToken } from '@/lib/midnight/node/contracts';
 import { ESCROW_ZK_DIR, TOKEN_ZK_DIR, makeLogger, openNodeSession, type NodeProviders, type NodeSession } from '@/lib/midnight/node/session';
 import { LOCAL_SEEDS, resolveSecret, type WalletSecret } from '@/lib/midnight/node/wallet';
+import { runtimeState } from '../../src/lib/midnight/handles';
 
 const network = getNetworkName();
 const logger = makeLogger();
@@ -94,7 +95,7 @@ describe(`OpenPalm acceptance flow (${network})`, () => {
   const readLedger = async (address: string): Promise<Ledger> => {
     const st = await admin.escrow.publicDataProvider.queryContractState(address);
     expect(st).not.toBeNull();
-    return escrowLedger(st!.data);
+    return escrowLedger(runtimeState(st).data);
   };
 
   const call = async (
@@ -104,8 +105,7 @@ describe(`OpenPalm acceptance flow (${network})`, () => {
     args: unknown[],
     ps: Partial<CampaignPrivateState> = {},
   ): Promise<FinalizedTxData> => {
-    p.escrow.privateStateProvider.setContractAddress(address);
-    await p.escrow.privateStateProvider.set(ESCROW_PRIVATE_STATE_ID, createPrivateState(ps));
+    await p.escrow.privateStateProvider.forContract(address).set(ESCROW_PRIVATE_STATE_ID, createPrivateState(ps));
     const out = await submitCallTx(p.escrow, {
       compiledContract: NodeCompiledEscrow,
       contractAddress: address,
@@ -195,7 +195,7 @@ describe(`OpenPalm acceptance flow (${network})`, () => {
       } as never);
     }
     const st = await admin.token.publicDataProvider.queryContractState(tokenAddress);
-    expect(tokenLedger(st!.data).mintCount).toBe(2n);
+    expect(tokenLedger(runtimeState(st).data).mintCount).toBe(2n);
     expect(await waitBalance(A, (b) => b === MINT)).toBe(MINT);
     expect(await waitBalance(B, (b) => b === MINT)).toBe(MINT);
     await recordWalletNonces(A, 'A minted');

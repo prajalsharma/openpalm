@@ -3,8 +3,8 @@
 //   npx tsx scripts/deploy/deploy-campaign.ts --params ./params.json [--token <tUSD address> if params lacks tokenColor]
 import { readFileSync } from 'node:fs';
 import { deployContract } from '@midnight-ntwrk/midnight-js-contracts';
-import { rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/ledger';
-import type { FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
+import { rawTokenType } from '@midnight-ntwrk/midnight-js-protocol/v9';
+import type { FinalizedTxRecord as FinalizedTxData } from '@midnight-ntwrk/midnight-js-types';
 import { createPrivateState } from '../../contracts/witnesses';
 import { ESCROW_PRIVATE_STATE_ID } from '../../src/lib/midnight/contracts';
 import { constructorArgs, parseDeployParams, validateDeployParams } from '../../src/lib/midnight/deploy-params';

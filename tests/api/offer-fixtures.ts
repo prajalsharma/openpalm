@@ -10,7 +10,7 @@ import {
   createShieldedCoinInfo,
   sampleRawTokenType,
   type QualifiedShieldedCoinInfo,
-} from '@midnight-ntwrk/ledger-v8';
+} from '@midnightntwrk/ledger-v9';
 import { assemblePledgeOffer } from '@/lib/midnight/offers/build';
 import { encodeOffer, offerIdOf, backingInputs, deserializeOffer } from '@/lib/midnight/offers/codec';
 

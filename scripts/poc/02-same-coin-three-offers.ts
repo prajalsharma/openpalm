@@ -10,7 +10,7 @@
 //   tryApply; proofs are checked separately with verifyOfferProofs.
 // Part 3 (on chain): NOT RUN unless a funded Preview wallet + deployed registry
 //   exist; see the blocker printed in the result.
-import { ZswapChainState, ZswapOutput, ZswapOffer, sampleRawTokenType } from '@midnight-ntwrk/ledger-v8';
+import { ZswapChainState, ZswapOutput, ZswapOffer, sampleRawTokenType } from '@midnightntwrk/ledger-v9';
 import { decodeOffer, inputNullifiers, verifyOfferProofs } from '../../src/lib/midnight/offers/codec';
 import { assemblePledgeOffer } from '../../src/lib/midnight/offers/build';
 import { makeProver } from '../../src/lib/midnight/offers/prover';
@@ -48,7 +48,7 @@ void run('02-same-coin-three-offers', async () => {
   // Part 2: the chain creates the coin (same commitment at index 0 as the local state)
   let chain = new ZswapChainState();
   const coinOut = ZswapOutput.new({ type: coin.type, nonce: coin.nonce, value: coin.value }, 0, w.sk.coinPublicKey, w.sk.encryptionPublicKey);
-  chain = chain.tryApply(ZswapOffer.fromOutput(coinOut))[0].postBlockUpdate(new Date(Date.now() - 60_000));
+  chain = chain.tryApply(ZswapOffer.fromOutput(coinOut))[0].postBlockUpdate(new Date(Date.now() - 60_000), 1_209_600n); // Preview global_ttl (14 d)
   const tryApply = (c: ZswapChainState, d: typeof A) => {
     try {
       return { ok: true as const, state: c.tryApply(d.tx.guaranteedOffer!)[0] };

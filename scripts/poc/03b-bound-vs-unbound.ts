@@ -9,7 +9,7 @@
 // returns for payFees:false is NOT measured; this answers the ledger question.
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { LedgerState, WellFormedStrictness, type Transaction, type Signaturish, type Proofish, type Bindingish } from '@midnight-ntwrk/ledger-v8';
+import { LedgerState, WellFormedStrictness, type Transaction, type Signaturish, type Proofish, type Bindingish } from '@midnightntwrk/ledger-v9';
 import { decodeOffer, parseOfferHeader, verifyOfferProofs } from '../../src/lib/midnight/offers/codec';
 import { OUT_DIR, run } from './common';
 

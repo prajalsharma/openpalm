@@ -1,30 +1,48 @@
-// Node-only (scripts/deploy, tests/devnet). Never import from browser code.
-// Adapted from midnightntwrk/midnight-examples (Apache-2.0),
-// examples/private-tip-jar/src/wallet.ts: headless wallet over wallet-sdk +
-// testkit-js. OpenPalm changes: seed resolver for our env names; no secrets logged.
+// Node-only (scripts/deploy, scripts/poc, the settler). Never import from browser code.
+// Adapted from midnightntwrk/midnight-examples (Apache-2.0) at 9993e58 (2026-11-16),
+// examples/private-tip-jar/src/wallet.ts: the Ledger 9 / wallet-sdk 2 headless wallet.
+// OpenPalm changes: our seed resolver; optional in-process WASM proving
+// (MIDNIGHT_PROVER=wasm or no PROOF_SERVER_URL) so no Docker proof server is
+// needed; wallet-state cache under the repo's gitignored .wallet-state/.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import {
   type CoinPublicKey,
-  DustSecretKey,
   type EncPublicKey,
   type FinalizedTransaction,
+  type PreBinding,
+  type Proof,
+  type SignatureEnabled,
+  Transaction,
   LedgerParameters,
   unshieldedToken,
   ZswapSecretKeys,
-} from '@midnight-ntwrk/midnight-js-protocol/ledger';
-import type {
-  MidnightProvider,
-  UnboundTransaction,
-  WalletProvider,
+} from '@midnight-ntwrk/midnight-js-protocol/v9';
+import {
+  LedgerTransaction,
+  type Ledger9WalletProvider,
+  type TransactionAnswer,
 } from '@midnight-ntwrk/midnight-js-types';
 import { ttlOneHour } from '@midnight-ntwrk/midnight-js-utils';
 import {
-  type WalletFacade,
+  DefaultForkSchedule,
+  ProtocolVersion,
+  WalletTransaction,
+  DustWallet,
+  InMemoryTransactionHistoryStorage,
+  mergeWalletEntries,
+  ShieldedWallet,
+  UnshieldedWallet,
+  WalletEntrySchema,
+  WalletFacade,
   type FacadeState,
   type UnshieldedKeystore,
+  type WalletSeeds,
   ShieldedAddress,
   ShieldedCoinPublicKey,
   ShieldedEncryptionPublicKey,
-} from '@midnight-ntwrk/wallet-sdk';
+} from '@midnightntwrk/wallet-sdk';
 import {
   type DustWalletOptions,
   type EnvironmentConfiguration,
@@ -34,6 +52,19 @@ import {
 import * as Rx from 'rxjs';
 import type { Logger } from 'pino';
 
+// A proven, not yet bound ledger 9 transaction: what a contract call or deploy
+// hands the wallet to balance.
+type UnboundTransaction = Transaction<SignatureEnabled, Proof, PreBinding>;
+
+/**
+ * Midnight.js 5 passes transactions as era-tagged byte handles. Decode a proven
+ * one into the ledger 9 transaction the wallet SDK balances.
+ */
+export function unboundFromHandle(handle: LedgerTransaction<'Unbound'>): UnboundTransaction {
+  if (handle.era !== 'v9') throw new Error(`expected a ledger 9 transaction, got ${handle.era}`);
+  return Transaction.deserialize('signature', 'proof', 'pre-binding', handle.serialize());
+}
+
 /** The secret a wallet is built from: a hex seed or a BIP-39 mnemonic. */
 export type WalletSecret = { kind: 'seed'; value: string } | { kind: 'mnemonic'; value: string };
 
@@ -42,19 +73,26 @@ export type WalletSecret = { kind: 'seed'; value: string } | { kind: 'mnemonic';
 // two lines per sync update. Keep only its warnings and errors.
 testkitLogger.level = 'warn';
 
-export class MidnightWalletProvider implements MidnightProvider, WalletProvider {
+export class MidnightWalletProvider implements Ledger9WalletProvider {
   readonly wallet: WalletFacade;
   readonly unshieldedKeystore: UnshieldedKeystore;
+
+  private readonly zswapSecretKeys: ZswapSecretKeys;
 
   private constructor(
     private readonly logger: Logger,
     wallet: WalletFacade,
-    private readonly zswapSecretKeys: ZswapSecretKeys,
-    private readonly dustSecretKey: DustSecretKey,
+    private readonly seeds: WalletSeeds,
     unshieldedKeystore: UnshieldedKeystore,
   ) {
     this.wallet = wallet;
     this.unshieldedKeystore = unshieldedKeystore;
+    this.zswapSecretKeys = ZswapSecretKeys.fromSeed(seeds.shielded);
+  }
+
+  /** Shielded secret keys, for building offers locally (node only; never logged). */
+  get shieldedSecretKeys(): ZswapSecretKeys {
+    return this.zswapSecretKeys;
   }
 
   getCoinPublicKey(): CoinPublicKey {
@@ -65,31 +103,43 @@ export class MidnightWalletProvider implements MidnightProvider, WalletProvider 
     return this.zswapSecretKeys.encryptionPublicKey;
   }
 
+  // Wallet SDK 2 balances and submits handles adopted at the chain's current
+  // protocol version, and hands back a handle to unwrap. The keys come from the
+  // seeds the wallet was started with, so balancing no longer takes them.
   async balanceTx(
-    tx: UnboundTransaction,
+    handle: LedgerTransaction<'Unbound'>,
     ttl: Date = ttlOneHour(),
-  ): Promise<FinalizedTransaction> {
+  ): Promise<TransactionAnswer> {
+    const tx = unboundFromHandle(handle);
+    const active = await this.activeProtocolVersion();
     const recipe = await this.wallet.balanceUnboundTransaction(
-      tx,
-      {
-        shieldedSecretKeys: this.zswapSecretKeys,
-        dustSecretKey: this.dustSecretKey,
-      },
+      WalletTransaction.adopt('Unbound', tx, active),
       { ttl },
     );
     // Balancing may add unshielded inputs (e.g. NIGHT spent to fund a
     // contract's receiveUnshielded). Those inputs need signatures from the
     // unshielded keystore; without this step the node rejects the transaction
     // with InputsSignaturesLengthMismatch (Custom error 192).
-    const signed = await this.wallet.signRecipe(
-      recipe,
-      (payload) => this.unshieldedKeystore.signData(payload),
+    const signed = await this.wallet.signRecipe(recipe, (payload) =>
+      this.unshieldedKeystore.signDataAsync(payload),
     );
-    return await this.wallet.finalizeRecipe(signed);
+    const finalized = await this.wallet.finalizeRecipe(signed);
+    const accepted = ProtocolVersion.epochOf(active, DefaultForkSchedule.v9);
+    const unwrapped = WalletTransaction.unwrapWithin<FinalizedTransaction>(finalized, accepted);
+    if (unwrapped._tag === 'Left') throw unwrapped.left;
+    return unwrapped.right;
   }
 
-  submitTx(tx: FinalizedTransaction): Promise<string> {
-    return this.wallet.submitTransaction(tx);
+  async submitTx(tx: LedgerTransaction<'Finalized', 'v9'> | FinalizedTransaction): Promise<string> {
+    const finalized: FinalizedTransaction = LedgerTransaction.isLedgerTransaction(tx)
+      ? Transaction.deserialize('signature', 'proof', 'binding', tx.serialize())
+      : tx;
+    const active = await this.activeProtocolVersion();
+    return this.wallet.submitTransaction(WalletTransaction.adopt('Finalized', finalized, active));
+  }
+
+  private async activeProtocolVersion(): Promise<ProtocolVersion.ProtocolVersion> {
+    return (await Rx.firstValueFrom(this.wallet.state())).activeProtocolVersion;
   }
 
   /** This wallet's own shielded address, for self-transfers. */
@@ -135,14 +185,10 @@ export class MidnightWalletProvider implements MidnightProvider, WalletProvider 
           outputs: [{ type: tokenType, receiverAddress: this.getShieldedAddress(), amount }],
         },
       ],
-      {
-        shieldedSecretKeys: this.zswapSecretKeys,
-        dustSecretKey: this.dustSecretKey,
-      },
       { ttl, payFees: true },
     );
     const signed = await this.wallet.signRecipe(recipe, (payload) =>
-      this.unshieldedKeystore.signData(payload),
+      this.unshieldedKeystore.signDataAsync(payload),
     );
     const finalized = await this.wallet.finalizeRecipe(signed);
     await this.wallet.submitTransaction(finalized);
@@ -166,7 +212,7 @@ export class MidnightWalletProvider implements MidnightProvider, WalletProvider 
 
   async start(): Promise<void> {
     this.logger.info('Starting wallet...');
-    await this.wallet.start(this.zswapSecretKeys, this.dustSecretKey);
+    await this.wallet.start(this.seeds);
   }
 
   async stop(): Promise<void> {
@@ -195,28 +241,18 @@ export class MidnightWalletProvider implements MidnightProvider, WalletProvider 
         ? base.withMnemonic(secret.value)
         : base.withSeed(secret.value);
 
-    const buildResult = await builder.buildWithoutStarting();
-    const { wallet, seeds, keystore } = buildResult as {
-      wallet: WalletFacade;
-      seeds: {
-        masterSeed: string;
-        shielded: Uint8Array;
-        dust: Uint8Array;
-      };
-      keystore: UnshieldedKeystore;
-    };
+    skipLedgerV8DustHistory(builder);
+    useWasmProverIfNoServer(builder, env);
+
+    const built = await builder.buildWithoutStarting();
+    const { seeds, keystore } = built;
+    const wallet = await restoreSavedState(logger, env, builder, dustOptions, built.wallet, seeds.masterSeed);
 
     logger.info(
-      `Wallet built from ${secret.kind}.`,
+      `Wallet built from ${secret.kind}; address ${String(keystore.getBech32Address())}`,
     );
 
-    return new MidnightWalletProvider(
-      logger,
-      wallet,
-      ZswapSecretKeys.fromSeed(seeds.shielded),
-      DustSecretKey.fromSeed(seeds.dust),
-      keystore,
-    );
+    return new MidnightWalletProvider(logger, wallet, seeds, keystore);
   }
 }
 
@@ -238,30 +274,30 @@ export async function syncWallet(
 ): Promise<FacadeState> {
   logger.info('Syncing wallet...');
   let emissionCount = 0;
-  return Rx.firstValueFrom(
+  const state = await Rx.firstValueFrom(
     wallet.state().pipe(
       Rx.tap((state: FacadeState) => {
         emissionCount++;
-        const shielded = isProgressStrictlyComplete(state.shielded.state.progress);
+        const shielded = isProgressStrictlyComplete(state.shielded.progress);
         const unshielded = isProgressStrictlyComplete(state.unshielded.progress);
-        const dust = isProgressStrictlyComplete(state.dust.state.progress);
+        const dust = isProgressStrictlyComplete(state.dust.progress);
         logger.info(
           `Wallet sync [${emissionCount}]: shielded=${shielded}, unshielded=${unshielded}, dust=${dust}`,
         );
         if (!shielded) {
-          logger.debug(`  shielded.progress: ${JSON.stringify(state.shielded.state.progress)}`);
+          logger.debug(`  shielded.progress: ${JSON.stringify(state.shielded.progress)}`);
         }
         if (!unshielded) {
           logger.debug(`  unshielded.progress: ${JSON.stringify(state.unshielded.progress)}`);
         }
         if (!dust) {
-          logger.debug(`  dust.progress: ${JSON.stringify(state.dust.state.progress)}`);
+          logger.debug(`  dust.progress: ${JSON.stringify(state.dust.progress)}`);
         }
       }),
       Rx.filter(
         (state: FacadeState) =>
-          isProgressStrictlyComplete(state.shielded.state.progress) &&
-          isProgressStrictlyComplete(state.dust.state.progress) &&
+          isProgressStrictlyComplete(state.shielded.progress) &&
+          isProgressStrictlyComplete(state.dust.progress) &&
           isProgressStrictlyComplete(state.unshielded.progress),
       ),
       Rx.tap(() => logger.info(`Wallet sync complete after ${emissionCount} emissions`)),
@@ -278,8 +314,159 @@ export async function syncWallet(
       }),
     ),
   );
+  await saveWalletState(logger, wallet);
+  return state;
 }
 
+// ---------------------------------------------------------------------------
+// Saved wallet state (remote networks)
+// ---------------------------------------------------------------------------
+// On a long-lived network a sync from genesis takes minutes per wallet, and
+// every suite builds its wallets afresh. So after each sync the three
+// sub-wallets' state is saved to the gitignored repo-root .wallet-state/,
+// keyed by network ID and a hash of the master seed, and the next build of the
+// same wallet restores it and syncs only the gap. The local devnet is skipped:
+// it starts from a new genesis each time. MIDNIGHT_WALLET_STATE=off turns this
+// off.
+
+const STATE_DIR = join(process.cwd(), '.wallet-state');
+const stateFiles = new WeakMap<WalletFacade, string>();
+
+type SavedWalletState = { version: 1; shielded: string; unshielded: string; dust: string };
+
+function stateFileFor(networkId: string, masterSeed: string): string | undefined {
+  if (networkId === 'undeployed' || process.env['MIDNIGHT_WALLET_STATE'] === 'off') return undefined;
+  const id = createHash('sha256').update(masterSeed).digest('hex').slice(0, 16);
+  return join(STATE_DIR, `${networkId}-${id}.json`);
+}
+
+/**
+ * Turn on the Wallet SDK's `skipLedgerV8DustHistory` for the DUST wallet the
+ * builder makes. On a chain that crossed the Ledger 9 fork in place (preprod,
+ * Preview), the fork emptied all DUST state and re-emitted live DUST as
+ * Ledger 9 events, so a fresh wallet can start at the fork instead of
+ * replaying every Ledger 8 DUST event from genesis: the slow part of a first
+ * sync. Only fresh starts read it (a restore resumes from its saved cursor),
+ * and on a chain that never crossed the fork it changes nothing. The cost is
+ * the wallet's Ledger 8 DUST transaction history, which the examples don't use.
+ * testkit's builder keeps its wallet configuration private, so it is set there.
+ */
+/**
+ * Prove the wallet's own parts (DUST spends, transfers) in-process with the
+ * WASM prover unless a proof server is configured and MIDNIGHT_PROVER != wasm.
+ * wallet-sdk 2 reads `provers` before `provingServerUrl`.
+ */
+function useWasmProverIfNoServer(builder: FluentWalletBuilder, env: EnvironmentConfiguration): void {
+  const forceWasm = process.env['MIDNIGHT_PROVER'] === 'wasm';
+  const hasServer = !!process.env['PROOF_SERVER_URL']?.trim() && process.env['MIDNIGHT_PROVER'] !== 'wasm';
+  if (!forceWasm && hasServer) return;
+  void env;
+  (builder as unknown as { config: { provers?: unknown } }).config.provers = { v9: { kind: 'wasm' } };
+}
+
+function skipLedgerV8DustHistory(builder: FluentWalletBuilder): void {
+  (builder as unknown as { config: { skipLedgerV8DustHistory?: boolean } }).config.skipLedgerV8DustHistory = true;
+}
+
+/** The three sub-wallets restored from a snapshot, configured as testkit's WalletFactory configures new ones. */
+async function restoreFacade(
+  builder: FluentWalletBuilder,
+  dustOptions: DustWalletOptions,
+  saved: SavedWalletState,
+): Promise<WalletFacade> {
+  // testkit keeps the builder's wallet configuration private and does not
+  // export the function that derives it; reuse it so a restored wallet is
+  // configured exactly like a new one.
+  const config = (builder as unknown as { config: Parameters<typeof ShieldedWallet>[0] }).config;
+  const shielded = ShieldedWallet(config).restore(saved.shielded);
+  const unshielded = UnshieldedWallet({
+    ...config,
+    txHistoryStorage: new InMemoryTransactionHistoryStorage(WalletEntrySchema, mergeWalletEntries),
+  } as Parameters<typeof UnshieldedWallet>[0]).restore(saved.unshielded);
+  const dust = DustWallet({
+    ...config,
+    costParameters: {
+      ledgerParams: dustOptions.ledgerParams,
+      additionalFeeOverhead: dustOptions.additionalFeeOverhead,
+      feeBlocksMargin: dustOptions.feeBlocksMargin,
+    },
+  } as Parameters<typeof DustWallet>[0]).restore(saved.dust);
+  return WalletFacade.init({
+    configuration: config as Parameters<typeof WalletFacade.init>[0]['configuration'],
+    shielded: () => shielded,
+    unshielded: () => unshielded,
+    dust: () => dust,
+  });
+}
+
+/** The saved wallet for this seed and network if there is one, else `fresh`. */
+async function restoreSavedState(
+  logger: Logger,
+  env: EnvironmentConfiguration,
+  builder: FluentWalletBuilder,
+  dustOptions: DustWalletOptions,
+  fresh: WalletFacade,
+  masterSeed: string,
+): Promise<WalletFacade> {
+  const file = stateFileFor(env.networkId, masterSeed);
+  let wallet = fresh;
+  if (file && existsSync(file)) {
+    try {
+      wallet = await restoreFacade(builder, dustOptions, JSON.parse(readFileSync(file, 'utf8')) as SavedWalletState);
+      logger.info(`Restored wallet state from ${file}.`);
+    } catch (error) {
+      logger.warn(`Could not restore ${file} (${String(error)}); syncing from genesis.`);
+    }
+  }
+  if (file) stateFiles.set(wallet, file);
+  return wallet;
+}
+
+/** Save the wallet's state for the next build of the same wallet (no-op on the local devnet). */
+export async function saveWalletState(logger: Logger, wallet: WalletFacade): Promise<void> {
+  const file = stateFiles.get(wallet);
+  if (!file) return;
+  const saved: SavedWalletState = {
+    version: 1,
+    shielded: await wallet.shielded.serializeState(),
+    unshielded: await wallet.unshielded.serializeState(),
+    dust: await wallet.dust.serializeState(),
+  };
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  writeFileSync(`${file}.tmp`, JSON.stringify(saved), { mode: 0o600 });
+  renameSync(`${file}.tmp`, file);
+  logger.info(`Saved wallet state to ${file}.`);
+}
+
+
+// ---------------------------------------------------------------------------
+// OpenPalm wallet selection
+// ---------------------------------------------------------------------------
+
+/** Genesis-funded seeds on the local `undeployed` devnet (public, from midnight-examples). */
+export const LOCAL_SEEDS = {
+  ALICE: '0000000000000000000000000000000000000000000000000000000000000001',
+  BOB: '0000000000000000000000000000000000000000000000000000000000000002',
+  CHARLIE: '0000000000000000000000000000000000000000000000000000000000000003',
+  DAVE: '000000000000000000000000000000000000000000000000000000000000000d',
+} as const;
+
+/**
+ * The wallet secret for a script: MIDNIGHT_MNEMONIC or MIDNIGHT_SEED from env,
+ * or on `local` a genesis seed (default ALICE).
+ */
+export function resolveSecret(network: string, localRole: keyof typeof LOCAL_SEEDS = 'ALICE', prefix = 'MIDNIGHT'): WalletSecret {
+  const mnemonic = process.env[`${prefix}_MNEMONIC`]?.trim().replace(/\s+/g, ' ');
+  const seed = process.env[`${prefix}_SEED`]?.trim();
+  if (mnemonic && seed) throw new Error(`Set only one of ${prefix}_MNEMONIC or ${prefix}_SEED.`);
+  if (mnemonic) return { kind: 'mnemonic', value: mnemonic };
+  if (seed) {
+    if (!/^[0-9a-fA-F]+$/.test(seed) || seed.length % 2 !== 0) throw new Error(`${prefix}_SEED must be even-length hex.`);
+    return { kind: 'seed', value: seed };
+  }
+  if (network === 'local') return { kind: 'seed', value: LOCAL_SEEDS[localRole] };
+  throw new Error(`Set ${prefix}_SEED or ${prefix}_MNEMONIC for network '${network}'.`);
+}
 
 // ---------------------------------------------------------------------------
 // Funding gate for remote runs
@@ -316,13 +503,30 @@ async function latestBlockTime(indexerHttpUrl: string, timeoutMs: number): Promi
   }
 }
 
+/** 1 DUST is 10^15 Specks (SPECKS_PER_DUST in the ledger). */
+const SPECKS_PER_DUST = 10n ** 15n;
+
+/**
+ * The DUST a wallet must hold before a suite transacts: enough to pay for a
+ * deploy. MIDNIGHT_MIN_DUST overrides it, in DUST (default 60).
+ */
+const MIN_DUST_SPECKS = BigInt(
+  Math.round(Number(process.env['MIDNIGHT_MIN_DUST'] ?? '60') * 1e6),
+) * (SPECKS_PER_DUST / 10n ** 6n);
+
+function formatDust(specks: bigint): string {
+  return `${specks / SPECKS_PER_DUST}.${(specks % SPECKS_PER_DUST).toString().padStart(15, '0').slice(0, 6)}`;
+}
+
 /**
  * Wait until the wallet holds at least `minCoins` spendable DUST coin(s).
  *
- * With `indexerHttpUrl`, also wait until that DUST is worth something at the
- * latest block's time, which is when the wallet values it while balancing. On a
- * fresh local devnet the DUST exists from genesis but is worth 0 until the
- * first block after genesis.
+ * With `indexerHttpUrl`, also wait until the DUST is worth at least
+ * MIN_DUST_SPECKS at the latest block's time, which is when the wallet values
+ * it while balancing. DUST accrues after registration, so a freshly registered
+ * wallet holds a coin worth almost nothing, too little to pay for a deploy
+ * ("could not balance dust"). On a fresh local devnet the DUST exists from
+ * genesis but is worth 0 until the first block after genesis.
  */
 export async function waitForDust(
   logger: Logger,
@@ -344,13 +548,24 @@ export async function waitForDust(
     ),
   );
   if (indexerHttpUrl) {
+    logger.info(`Waiting for >=${formatDust(MIN_DUST_SPECKS)} DUST at the latest block...`);
+    let latest = state;
+    let lastLogged = 0;
     for (;;) {
       const blockTime = await latestBlockTime(indexerHttpUrl, Math.min(10_000, deadline - Date.now()));
-      if (blockTime && state.dust.balance(blockTime) > 0n) break;
+      const balance = blockTime ? latest.dust.balance(blockTime) : 0n;
+      if (balance >= MIN_DUST_SPECKS) break;
       if (Date.now() > deadline) {
-        throw new Error(`DUST still worth 0 at the latest block after ${timeoutMs}ms`);
+        throw new Error(
+          `DUST at ${formatDust(balance)}, below ${formatDust(MIN_DUST_SPECKS)}, after ${timeoutMs}ms`,
+        );
       }
-      await new Promise((r) => setTimeout(r, 2_000));
+      if (Date.now() - lastLogged >= 60_000) {
+        logger.info(`  DUST ${formatDust(balance)} / ${formatDust(MIN_DUST_SPECKS)}`);
+        lastLogged = Date.now();
+      }
+      await new Promise((r) => setTimeout(r, 5_000));
+      latest = await Rx.firstValueFrom(wallet.state());
     }
   }
   logger.info('DUST ready.');
@@ -418,40 +633,11 @@ export async function waitForNightThenDust(
     const recipe = await wallet.registerNightUtxosForDustGeneration(
       unregistered,
       keystore.getPublicKey(),
-      (payload) => keystore.signData(payload),
+      (payload) => keystore.signDataAsync(payload),
     );
     const txId = await wallet.submitTransaction(await wallet.finalizeRecipe(recipe));
     logger.info(`${label}: DUST registration submitted (${txId}).`);
   }
   await waitForDust(logger, wallet, 1, FUND_TIMEOUT_MS, envConfig.indexer);
   logger.info(`${label}: funded and ready.`);
-}
-
-// ---------------------------------------------------------------------------
-// OpenPalm wallet selection
-// ---------------------------------------------------------------------------
-
-/** Genesis-funded seeds on the local `undeployed` devnet (public, from midnight-examples). */
-export const LOCAL_SEEDS = {
-  ALICE: '0000000000000000000000000000000000000000000000000000000000000001',
-  BOB: '0000000000000000000000000000000000000000000000000000000000000002',
-  CHARLIE: '0000000000000000000000000000000000000000000000000000000000000003',
-  DAVE: '000000000000000000000000000000000000000000000000000000000000000d',
-} as const;
-
-/**
- * The wallet secret for a script: MIDNIGHT_MNEMONIC or MIDNIGHT_SEED from env,
- * or on `local` a genesis seed (default ALICE).
- */
-export function resolveSecret(network: string, localRole: keyof typeof LOCAL_SEEDS = 'ALICE', prefix = 'MIDNIGHT'): WalletSecret {
-  const mnemonic = process.env[`${prefix}_MNEMONIC`]?.trim().replace(/\s+/g, ' ');
-  const seed = process.env[`${prefix}_SEED`]?.trim();
-  if (mnemonic && seed) throw new Error(`Set only one of ${prefix}_MNEMONIC or ${prefix}_SEED.`);
-  if (mnemonic) return { kind: 'mnemonic', value: mnemonic };
-  if (seed) {
-    if (!/^[0-9a-fA-F]+$/.test(seed) || seed.length % 2 !== 0) throw new Error(`${prefix}_SEED must be even-length hex.`);
-    return { kind: 'seed', value: seed };
-  }
-  if (network === 'local') return { kind: 'seed', value: LOCAL_SEEDS[localRole] };
-  throw new Error(`Set ${prefix}_SEED or ${prefix}_MNEMONIC for network '${network}'.`);
 }
