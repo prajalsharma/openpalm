@@ -1,6 +1,7 @@
 // Public, non-secret on-chain facts about the OpenPalm test deployment. Shown in the footer and on /verify.
 // Confirmed deployments (status SucceedEntirely) on the Preview test network, 17 Nov 2026.
-// No campaign registration or settlement transactions exist yet; do not add any until they are confirmed.
+// Campaign registrations and reviewer approvals below were confirmed on 28 Nov 2026 (indexer read-back).
+// No settlement transaction exists yet; do not add one until it is confirmed.
 
 export const NETWORK_LABEL = 'Preview testnet';
 export const DEPLOYED_ON = '2026-11-17';
@@ -57,3 +58,32 @@ export const TEST_MINTS = [
 ];
 
 export const shortHex = (h: string) => (h.length > 14 ? `${h.slice(0, 6)}…${h.slice(-6)}` : h);
+
+/** A campaign's confirmed registry transactions, keyed by slug. Approvals are the publication review (2 of 3 needed). */
+export type CampaignRecord = { registerTx: string; registerBlock: number; approvals: { reviewer: string; tx: string; block: number }[] };
+export const CAMPAIGN_RECORDS: Record<string, CampaignRecord> = {
+  'demo-nepal-trishuli-footbridge': {
+    registerTx: 'c0060851b248dd2ebbb0b3a60ef1af1d932f348af00171367716c0ba10437619',
+    registerBlock: 301891,
+    approvals: [
+      { reviewer: 'Demo reviewer 1', tx: 'b6d313552cc4d402647e21d64212eae3e318f119a6b6c16609ba81aa93eab534', block: 301915 },
+      { reviewer: 'Demo reviewer 2', tx: '13fe0e2d6729a1e2410228190922d47991e82100ede5dc9c7233c2d7153f6a43', block: 301932 },
+    ],
+  },
+  'demo-bhutan-haa-shelter-water': {
+    registerTx: 'c849e475d132e8f3fcecd345551395736853877f1a3f6e77280a75103768486f',
+    registerBlock: 301978,
+    approvals: [
+      { reviewer: 'Demo reviewer 1', tx: '5836673ae71d50360646f63ba22b9fa01a5f4b793eb2d7470b63a44e7bec6bf9', block: 301995 },
+      { reviewer: 'Demo reviewer 2', tx: '7cddc1e437b57d666ad57871bb139211562bec943e4c92a50300ab5feed56815', block: 302011 },
+    ],
+  },
+  'demo-aceh-clean-water': {
+    registerTx: '2ce255c133bd134127a8c616b526d84a9ac55240f2088c7ffa6bc85c39870322',
+    registerBlock: 302052,
+    approvals: [
+      { reviewer: 'Demo reviewer 1', tx: 'd3d9b8f76ae6cc65846be8d781e8af7e1ec7606f0c9d51eb42823e48b0d48d75', block: 302068 },
+      { reviewer: 'Demo reviewer 2', tx: '3210e1db7f4e6067b196d88e563321e4cbafc362f65a873244d508d6623567f2', block: 302084 },
+    ],
+  },
+};

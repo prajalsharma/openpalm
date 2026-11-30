@@ -20,6 +20,8 @@ import { vtName } from '@/lib/ui/vt-name';
 import { WhoSeesWhat } from './who-sees-what';
 import { PhotoCredit } from './photo-cover';
 import { photoFor } from '@/lib/ui/campaign-photos';
+import { CampaignFacts, CampaignHow, CampaignLifecycle, CampaignPurpose, CampaignRecordSection } from './campaign-brief';
+import { briefFor } from '@/lib/ui/campaign-briefs';
 
 /** The full campaign page. Progress comes from the pledge summary; nothing here is typed in. */
 export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
@@ -60,11 +62,17 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
               </Notice>
             ) : null}
 
-            <section aria-labelledby="story" className="lg:mt-12">
+            <CampaignPurpose campaign={campaign} milestones={milestones} />
+
+            <section aria-labelledby="story" className={briefFor(campaign.slug) ? 'reveal mt-16' : 'lg:mt-12'}>
               <h2 id="story" className="text-lg font-semibold">The need</h2>
               <Paragraphs text={campaign.problemStatement} className="prose-body mt-4 text-ink" />
-              <Paragraphs text={campaign.description} className="prose-body mt-5" />
+              <CampaignFacts campaign={campaign} />
+              <Paragraphs text={campaign.description} className="prose-body mt-8" />
             </section>
+
+            <CampaignHow campaign={campaign} />
+            <CampaignLifecycle campaign={campaign} milestones={milestones} />
 
             <section aria-labelledby="who" className="reveal mt-16">
               <h2 id="who" className="text-lg font-semibold">Who sees what</h2>
@@ -99,6 +107,8 @@ export function CampaignView({ bundle }: { bundle: CampaignBundle }) {
                 <EvidenceSlot evidence={evidence} milestones={milestones} />
               </div>
             </section>
+
+            <CampaignRecordSection campaign={campaign} />
 
             <section aria-labelledby="activity" className="reveal mt-16">
               <h2 id="activity" className="text-lg font-semibold">Recorded transactions</h2>
