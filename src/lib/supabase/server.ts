@@ -3,7 +3,7 @@
 import { createServerClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
-import { getSupabasePublicEnv } from './env';
+import { getSupabasePublicEnv, SESSION_COOKIE_OPTIONS } from './env';
 
 export { isSupabaseConfigured } from './env';
 
@@ -13,6 +13,7 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient | nul
   if (!env) return null;
   const cookieStore = await cookies();
   return createServerClient(env.url, env.anonKey, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return cookieStore.getAll();

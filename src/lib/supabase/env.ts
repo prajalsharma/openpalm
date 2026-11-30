@@ -21,3 +21,16 @@ export function getSupabaseServiceKey(): string | null {
 export function isSupabaseConfigured(): boolean {
   return getSupabasePublicEnv() !== null;
 }
+
+/**
+ * Session cookie flags for every server-side Supabase client (route handlers,
+ * server components, middleware). httpOnly: page scripts never see the
+ * session; nothing in the browser uses the Supabase client for auth (sign-in
+ * and sign-out go through /api/auth/*). SameSite=Lax; Secure in production.
+ */
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+};

@@ -44,6 +44,8 @@
     "@midnightntwrk/wallet-sdk-address-format": "4.0.0",
     "@midnightntwrk/zkir-v3": "3.2.0",
     "@number-flow/react": "0.6.2",
+    "@privy-io/node": "0.38.0",
+    "@privy-io/react-auth": "3.51.2",
     "@scure/base": "^1.2.6",
     "@supabase/ssr": "^0.7.0",
     "@supabase/supabase-js": "^2.58.0",

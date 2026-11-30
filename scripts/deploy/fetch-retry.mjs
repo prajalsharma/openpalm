@@ -16,3 +16,14 @@ globalThis.fetch = async (input, init) => {
   }
   throw last;
 };
+
+// The node RPC client rethrows a missed keep-alive as an unhandled error, which would kill a
+// process in the middle of a multi-minute proof. Log it and let the client reconnect.
+process.on('uncaughtException', (e) => {
+  if (/No response received from RPC endpoint/.test(String(e?.message))) {
+    console.error(`[fetch-retry] ignored RPC keep-alive timeout: ${e.message}`);
+    return;
+  }
+  console.error(e);
+  process.exit(1);
+});

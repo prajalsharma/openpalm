@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { ChainError } from '@/lib/chain/types';
 import { Notice } from '@/components/ui/notice';
 import { NETWORK_LABEL } from '@/lib/ui/labels';
+import { INSTALL_OPTIONS } from '@/lib/chain/discovery';
 
 /** Plain-language chain error with a next step. */
 export function ChainErrorNotice({ error, network, action }: { error: ChainError; network?: string; action?: ReactNode }) {
@@ -23,14 +24,24 @@ function describe(e: ChainError, network?: string): { title: string; body?: Reac
         title: 'No compatible wallet found.',
         body: (
           <>
-            Install the{' '}
-            <a className="font-semibold text-accent-ink underline underline-offset-2" href="https://www.lace.io" target="_blank" rel="noreferrer">
-              Lace wallet
+            Install{' '}
+            <a className="font-semibold text-accent-ink underline underline-offset-2" href={INSTALL_OPTIONS[0]!.href} target="_blank" rel="noopener noreferrer">
+              {INSTALL_OPTIONS[0]!.name}
+            </a>{' '}
+            or{' '}
+            <a className="font-semibold text-accent-ink underline underline-offset-2" href={INSTALL_OPTIONS[1]!.href} target="_blank" rel="noopener noreferrer">
+              {INSTALL_OPTIONS[1]!.name}
             </a>
             , then reload this page.
           </>
         ),
       };
+    case 'WALLET_LOCKED':
+      return { title: 'Your wallet is locked.', body: 'Unlock it, then retry.' };
+    case 'WALLET_TIMEOUT':
+      return { title: 'The wallet is not responding.', body: 'Open the wallet, check it is unlocked, then retry.' };
+    case 'UNSUPPORTED_WALLET':
+      return { title: 'This wallet needs an update.', body: e.message };
     case 'WALLET_REJECTED':
       return { title: 'You declined in the wallet.', body: 'Nothing was sent. Retry when ready.' };
     case 'NOT_CONNECTED':
