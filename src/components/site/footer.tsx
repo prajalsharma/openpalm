@@ -19,6 +19,7 @@ const COLS = [
       { href: '/verify', text: 'Verify a pledge or campaign' },
       { href: '/#how-it-works', text: 'How pledges work' },
       { href: '/#privacy', text: 'What stays private' },
+      { href: '/tokens', text: 'Funding tokens' },
     ],
   },
   {

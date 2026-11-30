@@ -84,7 +84,8 @@ export const POST = route(async (req: Request, ctx: Ctx) => {
       const claimed = { ...b, status: 'PROVING' as const };
       let result: SettlementBatch;
       try {
-        result = await engine.executeBatch(batchToApi(claimed, row.network, registry));
+        // The stored batch is keyed by the database id; the registry's settle circuit takes the on-chain campaign id.
+        result = await engine.executeBatch({ ...batchToApi(claimed, row.network, registry), campaignId: row.chain_campaign_id });
       } catch (e) {
         result = { ...batchToApi(claimed, row.network, registry), status: 'FAILED', tx: null, error: e instanceof Error ? e.message.slice(0, 500) : 'execution failed' };
       }

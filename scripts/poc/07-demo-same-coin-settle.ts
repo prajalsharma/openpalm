@@ -35,6 +35,10 @@ const ENV = path.join(ROOT, '.env.local');
 const STATE = path.join(ROOT, 'scripts', 'poc', 'out', 'demo-state.json');
 const SLUGS = ['demo-nepal-trishuli-footbridge', 'demo-bhutan-haa-shelter-water', 'demo-aceh-clean-water'] as const;
 const GIVE = 100_000_000n; // 100 tUSD (6 decimals)
+// The campaign that settles. Default: Bhutan (target 250 tUSD), so a 100 tUSD settlement locks nothing
+// and all three demonstration campaigns stay open. Set DEMO_SETTLE_SLUG to choose another.
+const SETTLE: (typeof SLUGS)[number] = (SLUGS as readonly string[]).includes(process.env.DEMO_SETTLE_SLUG ?? '') ? (process.env.DEMO_SETTLE_SLUG as (typeof SLUGS)[number]) : SLUGS[1];
+const OTHERS = SLUGS.filter((x) => x !== SETTLE);
 
 function loadEnvFile(): void {
   if (!existsSync(ENV)) return;
@@ -118,8 +122,8 @@ void run('07-demo-same-coin-settle', async () => {
     if (!demo.settle) {
       log('offer indexer pass (mirror + monitor) before settling…');
       const pass1 = await runOfferPass(db as never, { maxBlocks: 5000, timeoutMs: 120_000 });
-      const bridge = full.campaigns[SLUGS[0]]!;
-      const offerId = demo.offers![SLUGS[0]]!.offerId;
+      const bridge = full.campaigns[SETTLE]!;
+      const offerId = demo.offers![SETTLE]!.offerId;
       const row = await store.getOffer(offerId);
       log(`footbridge offer status after pass: ${row?.status} (${row?.status_reason ?? ''})`);
       if (row?.status !== 'LIVE') throw new Error(`footbridge offer is ${row?.status}; cannot settle (${row?.status_reason})`);
@@ -166,7 +170,7 @@ void run('07-demo-same-coin-settle', async () => {
         if (!(await store.updateBatch(b.id, 'PLANNED', { status: 'PROVING' }))) continue;
         const claimed = { ...b, status: 'PROVING' as const };
         const t0 = Date.now();
-        const result = await engine.executeBatch(batchToApi(claimed, 'preview', registry));
+        const result = await engine.executeBatch({ ...batchToApi(claimed, 'preview', registry), campaignId: bridge.chainId });
         const after = await applyEngineResult(store, claimed, result, registry);
         await audit(db as never, {
           campaignId: bridge.campaignId,
@@ -178,9 +182,10 @@ void run('07-demo-same-coin-settle', async () => {
         results.push({ status: result.status, tx: result.tx, error: result.error, ms: Date.now() - t0 });
         log(`batch ${b.batch_number}: ${result.status} ${result.tx?.txHash ?? result.error ?? ''}`);
       }
+      // Record the settlement only once it is confirmed, so a failed attempt is retried on the next run.
+      if (!results.some((r) => r.status === 'CONFIRMED')) throw new Error(`settlement did not confirm: ${JSON.stringify(results)}`);
       demo.settle = { pass1: { chain: pass1.chain, monitor: pass1.monitor, errors: pass1.errors }, batches: results };
       save();
-      if (!results.some((r) => r.status === 'CONFIRMED')) throw new Error(`settlement did not confirm: ${JSON.stringify(results)}`);
     }
 
     // ── observe: indexer pass, statuses, nullifiers, registry state ─────
@@ -193,9 +198,9 @@ void run('07-demo-same-coin-settle', async () => {
       const r = await store.getOffer(o.offerId);
       statuses[slug] = { offerId: o.offerId, status: r?.status, reason: r?.status_reason };
     }
-    const nul = demo.offers![SLUGS[0]]!.nullifier;
+    const nul = demo.offers![SETTLE]!.nullifier;
     const spent = await spentNullifiers(c.indexerWS, [nul], head.data.block.height, 5_000, 5);
-    const chainState = await readCampaignChainState(registry, full.campaigns[SLUGS[0]]!.chainId);
+    const chainState = await readCampaignChainState(registry, full.campaigns[SETTLE]!.chainId);
     demo.final = {
       pass2: { chain: pass2.chain, monitor: pass2.monitor, settlements: pass2.settlements, errors: pass2.errors },
       statuses,
@@ -206,7 +211,7 @@ void run('07-demo-same-coin-settle', async () => {
     save();
     const st = statuses as Record<string, { status?: string }>;
     return {
-      ok: st[SLUGS[0]]?.status === 'SETTLED' && st[SLUGS[1]]?.status === 'CONSUMED' && st[SLUGS[2]]?.status === 'CONSUMED',
+      ok: st[SETTLE]?.status === 'SETTLED' && OTHERS.every((o) => st[o]?.status === 'CONSUMED'),
       network: 'preview',
       demo,
     };

@@ -90,7 +90,8 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 
 /** Checks that need no network; exported for tests. Throws SettlementAbort. */
 export function preconditions(batch: SettlementBatch, deps: Pick<ExecuteDeps, 'offerBytes'>): Uint8Array[] {
-  if (batch.status !== 'PLANNED') throw new SettlementAbort(`Batch is ${batch.status}, not PLANNED.`);
+  // The caller claims a batch with a compare-and-set PLANNED → PROVING before executing it, so both are valid here.
+  if (batch.status !== 'PLANNED' && batch.status !== 'PROVING') throw new SettlementAbort(`Batch is ${batch.status}, not PLANNED.`);
   if (batch.offerIds.length === 0) throw new SettlementAbort('Batch has no offers.');
   if (batch.totalAllocation <= 0n || batch.totalFunding <= 0n) throw new SettlementAbort('Batch totals must be positive.');
   if (new Set(batch.offerIds.map(lc)).size !== batch.offerIds.length) throw new SettlementAbort('Batch lists the same offer twice.');
@@ -137,7 +138,8 @@ export async function executeBatch(batch: SettlementBatch, deps: ExecuteDeps): P
       const fresh = await deps.recheckLive(batch.offerIds.map(lc));
       for (const id of batch.offerIds) {
         const l = fresh.get(lc(id));
-        if (!l || l.status !== 'LIVE') {
+        // Planning moves a batch's offers LIVE → SETTLEMENT_PENDING, so that is the expected state here.
+        if (!l || (l.status !== 'LIVE' && l.status !== 'SETTLEMENT_PENDING')) {
           throw new SettlementAbort(`Offer ${lc(id).slice(0, 12)}… is ${l?.status ?? 'unknown'} now; batch abandoned before proving.`);
         }
       }
@@ -174,6 +176,9 @@ export async function executeBatch(batch: SettlementBatch, deps: ExecuteDeps): P
     if (!onChain) throw new SettlementAbort('Registry contract not found on chain.');
     const op = handles.ledgerContractState(onChain).operation('settle');
     if (!op) throw new SettlementAbort('settle operation not found on the registry contract.');
+    const vk = (op as { verifierKey?: Uint8Array | null }).verifierKey;
+    if (!vk) throw new SettlementAbort('settle has no verifier key on the registry contract.');
+    const { createHash } = await import('node:crypto');
 
     const proto = new ContractCallPrototype(
       addr,
@@ -185,14 +190,52 @@ export async function executeBatch(batch: SettlementBatch, deps: ExecuteDeps): P
       call.private.input,
       call.private.output,
       communicationCommitmentRandomness(),
-      'settle',
+      // Ledger 9 key location: contract-qualified, with the hash of the deployed verifier key,
+      // exactly as midnight-js builds it. A bare circuit name is not resolvable by the prover.
+      `contract:${addr}/settle?vk=${createHash('sha256').update(vk).digest('hex')}`,
     );
     const ttl = new Date(now().getTime() + (deps.ttlMs ?? 30 * 60_000));
     const intent = Intent.new(ttl).addCall(proto);
     // midnight-js 5 hands back an era-tagged handle; take its Ledger 9 guaranteed offer.
     const built = handles.unprovenFromHandle(call.private.unprovenTx);
-    const unproven = Transaction.fromParts(deps.network, built.guaranteedOffer, undefined, intent);
+    // Ledger 9 / midnight-js 5 partition a coin-moving call into the FALLIBLE segment, so the built
+    // transaction has no guaranteed offer. Pledge offers are proven for segment 0 and tokens must
+    // net to zero within a segment, so the settle call and its contract-owned output are placed in
+    // segment 0 here (the call's transcript is already passed in the guaranteed slot above).
+    let guaranteed = built.guaranteedOffer;
+    if (!guaranteed) {
+      const { ZswapOutput, ZswapOffer } = ledger;
+      const hex = (v: Uint8Array | string) => (typeof v === 'string' ? lc(v) : Buffer.from(v).toString('hex'));
+      // midnight-js hands back the decoded local state: { type, nonce } as hex and value as bigint or decimal string.
+      type LocalOut = { coinInfo: { nonce: Uint8Array | string; type: Uint8Array | string; value: bigint | string | number }; recipient: { is_left: boolean } };
+      const z = call.private.nextZswapLocalState as { outputs: LocalOut[]; inputs: unknown[] };
+      if (process.env.SETTLEMENT_DEBUG === '1') console.error('[settlement] local zswap outputs:', JSON.stringify(z.outputs, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v instanceof Uint8Array ? `hex:${Buffer.from(v).toString('hex')}` : v)).slice(0, 900), '| keys', Object.keys(z));
+      if (z.inputs.length > 0) {
+        // A later settlement merges into the existing vault coin (a contract-owned input and a
+        // transient). Building that for segment 0 is not implemented yet: fail closed.
+        throw new SettlementAbort('This campaign already holds a vault coin; settling into an existing vault is not supported on Ledger 9 yet.');
+      }
+      for (const o of z.outputs) {
+        if (o.recipient.is_left) throw new SettlementAbort('settle produced a user-addressed output; refusing to build it.');
+        const type = hex(o.coinInfo.type);
+        const value = BigInt(o.coinInfo.value);
+        const out = ZswapOutput.newContractOwned({ type, nonce: hex(o.coinInfo.nonce), value }, 0, addr);
+        const part = ZswapOffer.fromOutput(out, type, value);
+        guaranteed = guaranteed ? guaranteed.merge(part) : part;
+      }
+    }
+    const unproven = Transaction.fromParts(deps.network, guaranteed, undefined, intent);
 
+    if (process.env.SETTLEMENT_DEBUG === '1') {
+      const show = (m: Map<{ tag: string; raw?: string }, bigint>) => [...m].map(([k, v]) => `${k.tag}:${(k.raw ?? '').slice(0, 8)}=${v}`).join(' ');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const b: any = built;
+      console.error('[settlement] transcripts guaranteed/fallible:', Boolean(partitioned[0]), Boolean(partitioned[1]));
+      console.error('[settlement] built offers: guaranteed', b.guaranteedOffer ? `in=${b.guaranteedOffer.inputs.length} out=${b.guaranteedOffer.outputs.length} deltas=${show(b.guaranteedOffer.deltas ?? new Map())}` : 'none', '| fallible', b.fallibleOffer ? [...b.fallibleOffer.keys()].join(',') || 'empty' : 'none');
+      console.error('[settlement] built tx imbalances seg0:', show(b.imbalances(0)), '| seg1:', (() => { try { return show(b.imbalances(1)); } catch { return 'n/a'; } })());
+      console.error('[settlement] assembled imbalances seg0:', show(unproven.imbalances(0) as never));
+      if (process.env.SETTLEMENT_DRY_RUN === '1') throw new SettlementAbort('dry run: stopped before proving.');
+    }
     let merged = handles.unboundFromHandle(await p.proofProvider.proveTx(handles.unprovenHandle(unproven)));
     for (let i = 0; i < raws.length; i++) {
       const { tx, header } = codec.deserializeOffer(raws[i]!);
@@ -228,6 +271,8 @@ export async function executeBatch(batch: SettlementBatch, deps: ExecuteDeps): P
     };
     return set({ status: 'CONFIRMED', tx, error: undefined });
   } catch (e) {
+    // Server-side operators can opt in to the raw cause; it never reaches the API response.
+    if (process.env.SETTLEMENT_DEBUG === '1') console.error('[settlement] raw failure:', e);
     const message = e instanceof SettlementAbort ? e.message : toChainError(e, 'Settlement failed.').message;
     return set({ status: 'FAILED', tx: null, error: redact(message) });
   }

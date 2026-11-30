@@ -1,0 +1,110 @@
+// OpenPalm — ShieldGateway
+//
+// Turns one PUBLIC (unshielded) token into a SHIELDED token, 1:1, and back.
+//
+// Why it exists: an OpenPalm pledge is a Zswap offer over a shielded coin, so the
+// registry can only take shielded tokens. The tokens people actually hold on
+// Midnight today are public: NIGHT, and bridged USDM. Midnight has no built-in way
+// to move a token between the public and the shielded pool, so this contract does
+// it at the application layer:
+//
+//   wrap   : the caller pays `amount` of the underlying public token into this
+//            contract; the contract mints `amount` of its own shielded token to
+//            the recipient's coin public key.
+//   unwrap : the caller hands a shielded coin of this contract's token back; the
+//            contract pays the same amount of the underlying token to a public
+//            address.
+//
+// One deployment wraps exactly one underlying token, fixed at deployment and
+// readable by anyone. Deploy one gateway for NIGHT and one for USDM. A campaign
+// is then registered on OpenPalmRegistry with the gateway token's colour as its
+// funding token: the registry needs no change.
+//
+// ───────────────────────────── Privacy model ─────────────────────────────
+// PUBLIC  : the underlying token, every wrap amount and every unwrap amount and
+//           unwrap recipient (the unshielded side of Midnight is public), and the
+//           running totals below.
+// PRIVATE : what happens to the shielded token between wrap and unwrap: who
+//           holds it, what it is pledged to, and how it is split or merged.
+// A wrap immediately followed by an unwrap of the same amount is linkable by
+// amount and timing. The privacy comes from what happens in between.
+//
+// ───────────────────────────── Safety ─────────────────────────────
+// - No owner, no admin, no pause, no fee: nobody can freeze or take the reserve.
+// - Solvency invariant: `reserve` (underlying held) == shielded supply outstanding.
+//   wrap adds the same amount to both; unwrap removes the same amount from both.
+// - unwrap only accepts this contract's own shielded token; any other colour is
+//   rejected, so a worthless token cannot be exchanged for the reserve.
+// - The unwrap recipient is an explicit argument, never ownPublicKey(), which is
+//   an unconstrained witness.
+//
+// TEST NETWORK USE ONLY until externally reviewed.
+
+pragma language_version 0.28;
+import CompactStandardLibrary;
+
+// The public token this gateway wraps. The all-zero colour is NIGHT.
+export sealed ledger underlying: Bytes<32>;
+// Underlying tokens held by this contract; equals the shielded supply outstanding.
+export ledger reserve: Uint<128>;
+export ledger totalWrapped: Uint<128>;
+export ledger totalUnwrapped: Uint<128>;
+export ledger wrapCount: Counter;
+export ledger unwrapCount: Counter;
+
+constructor(underlyingColor: Bytes<32>) {
+    underlying = disclose(underlyingColor);
+}
+
+// Domain separator of the shielded token. Its colour is
+// tokenType(shieldedDomain(), <this contract's address>).
+export pure circuit shieldedDomain(): Bytes<32> {
+    return pad(32, "openpalm:shielded");
+}
+
+circuit shieldedColor(): Bytes<32> {
+    return tokenType(shieldedDomain(), kernel.self());
+}
+
+// Pay `amount` of the underlying token in; receive `amount` of the shielded token.
+// `nonce` should be fresh random bytes chosen by the caller.
+export circuit wrap(recipient: ZswapCoinPublicKey, amount: Uint<64>, nonce: Bytes<32>): [] {
+    const a = disclose(amount);
+    assert(a > 0, "Amount must be greater than zero");
+
+    // (1) Take custody of the public token. The caller's wallet funds this input.
+    receiveUnshielded(underlying, a as Uint<128>);
+
+    // (2) Mint the same amount of the shielded token to the recipient.
+    mintShieldedToken(
+        shieldedDomain(),
+        a,
+        disclose(nonce),
+        left<ZswapCoinPublicKey, ContractAddress>(disclose(recipient))
+    );
+
+    // (3) Accounting.
+    reserve = (reserve + a) as Uint<128>;
+    totalWrapped = (totalWrapped + a) as Uint<128>;
+    wrapCount.increment(1);
+}
+
+// Hand a shielded coin of this gateway's token back; receive the same amount of
+// the underlying token at the public address `to`.
+export circuit unwrap(coin: ShieldedCoinInfo, to: UserAddress): [] {
+    const c = disclose(coin);
+    assert(c.color == shieldedColor(), "This is not the gateway's shielded token");
+    assert(c.value > 0, "Amount must be greater than zero");
+    assert(c.value <= reserve, "The reserve does not cover this amount");
+
+    // (1) Absorb the shielded coin. It is never spent again: out of circulation.
+    receiveShielded(c);
+
+    // (2) Release the same amount of the underlying token.
+    sendUnshielded(underlying, c.value, right<ContractAddress, UserAddress>(disclose(to)));
+
+    // (3) Accounting.
+    reserve = (reserve - c.value) as Uint<128>;
+    totalUnwrapped = (totalUnwrapped + c.value) as Uint<128>;
+    unwrapCount.increment(1);
+}

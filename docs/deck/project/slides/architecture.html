@@ -1,0 +1,14 @@
+<section id="architecture" class="s" data-transition="fade">
+<p class="eyebrow">Architecture</p>
+<h2 class="title">One shared registry. No escrow contract per campaign.</h2>
+<p class="lead">The Midnight team’s feedback on our first version was to look at offer files so liquidity is not spread between contracts. We rebuilt around that.</p>
+<div class="cols">
+<div class="col"><p class="head">OpenPalmRegistry</p><p class="text">One Compact contract for every campaign: register, settle, cancel, withdraw, withdraw fees, suspend, resume, expire, submit evidence, attest.</p></div>
+<div class="col"><p class="head">Pledges as offer files</p><p class="text">A pledge is a proven, unbalanced Zswap offer the giver signs. Offers that spend the same coin exclude each other, so one coin can back several campaigns.</p></div>
+<div class="col"><p class="head">Settlement</p><p class="text">A settler merges pledge offers with one settle call. The ledger accepts it only if payment and receipt tokens net to zero. We cap a batch at 48 offers.</p></div>
+</div>
+<div class="grow"></div>
+<p class="note">The settler can delay a settlement. It cannot forge a pledge, change an amount or see who gave.</p>
+<div class="foot"><p class="note">OpenPalm</p><p class="pn"></p></div>
+<aside>We started with one escrow contract per campaign. Feedback from the Midnight team pointed us to Zswap offer files. Now there is one registry, pledges are signed offers, and a settler merges them with a single settle call. The merged transaction only balances if every pledge is real.</aside>
+</section>
